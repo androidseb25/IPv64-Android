@@ -40,6 +40,7 @@ import de.rpicloud.ipv64net.helper.IPv64Client
 import de.rpicloud.ipv64net.helper.ipv64Retrying
 import de.rpicloud.ipv64net.main.views.common.RequestStateHost
 import de.rpicloud.ipv64net.main.views.common.ScreenScaffold
+import de.rpicloud.ipv64net.main.views.common.ScreenshotProtectionHint
 import de.rpicloud.ipv64net.main.views.common.SecureWindowEffect
 import de.rpicloud.ipv64net.main.views.common.StatusChip
 import de.rpicloud.ipv64net.main.views.common.rememberRequestState
@@ -139,6 +140,7 @@ fun PasswordCheckView(navController: NavHostController, mainPadding: PaddingValu
                     OutlinedButton(onClick = { clearAll() }) { Text("Clear") }
                 }
             }
+            ScreenshotProtectionHint()
 
             count?.let { c ->
                 FormSection(title = "Result") {

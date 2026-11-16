@@ -28,6 +28,7 @@ import androidx.compose.ui.window.DialogProperties
 import de.rpicloud.ipv64net.R
 import de.rpicloud.ipv64net.helper.copyText
 import de.rpicloud.ipv64net.main.views.common.InfoRow
+import de.rpicloud.ipv64net.main.views.common.ScreenshotProtectionHint
 import de.rpicloud.ipv64net.main.views.common.screenshotDialogPolicy
 
 /** Aktionen im Überlaufmenü der Domain-Detailansicht. */
@@ -98,6 +99,7 @@ fun RotatedTokenDialog(updateUrl: String, onDismiss: () -> Unit) {
                 ) {
                     Text("Copy update URL")
                 }
+                ScreenshotProtectionHint()
             }
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text("Done") } },

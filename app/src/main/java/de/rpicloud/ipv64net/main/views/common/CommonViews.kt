@@ -1075,6 +1075,7 @@ fun SecretOnceDialog(title: String, secret: String, warning: String, onDone: () 
                     Checkbox(checked = stored, onCheckedChange = { stored = it })
                     Text("I have stored it", style = MaterialTheme.typography.bodyMedium)
                 }
+                ScreenshotProtectionHint()
             }
         },
         confirmButton = { TextButton(onClick = onDone, enabled = stored) { Text("Done") } },
@@ -1099,6 +1100,19 @@ fun SecureWindowEffect() {
             SecureWindowCounter.acquire(window)
             onDispose { SecureWindowCounter.release(window) }
         }
+    }
+}
+
+/** Hinweis für geschützte Screens/Dialoge: warum Screenshots schwarz bleiben und wo man das abschaltet. */
+@Composable
+fun ScreenshotProtectionHint(modifier: Modifier = Modifier) {
+    if (rememberScreenshotProtectionEnabled()) {
+        Text(
+            "Screenshots are blocked here. Turn this off under More → App → Screenshot protection.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = modifier
+        )
     }
 }
 

@@ -52,6 +52,7 @@ import de.rpicloud.ipv64net.main.views.common.ListRow
 import de.rpicloud.ipv64net.main.views.common.RefreshableList
 import de.rpicloud.ipv64net.main.views.common.RequestStateHost
 import de.rpicloud.ipv64net.main.views.common.ScreenScaffold
+import de.rpicloud.ipv64net.main.views.common.ScreenshotProtectionHint
 import de.rpicloud.ipv64net.main.views.common.SecureWindowEffect
 import de.rpicloud.ipv64net.main.views.common.SectionHeader
 import de.rpicloud.ipv64net.main.views.common.StatusChip
@@ -194,6 +195,7 @@ private fun TokenCard(token: HoneypotListToken?, busy: Boolean, onShow: () -> Un
                 )
             }
             OutlinedButton(onClick = onHide) { Text("Hide") }
+            ScreenshotProtectionHint()
         }
     }
 }

@@ -1,5 +1,6 @@
 package de.rpicloud.ipv64net.main.views
 
+import de.rpicloud.ipv64net.main.views.common.ScreenshotProtectionHint
 import de.rpicloud.ipv64net.main.views.common.SecureWindowEffect
 import android.annotation.SuppressLint
 import androidx.compose.foundation.layout.Arrangement
@@ -16,6 +17,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.isSpecified
@@ -195,6 +197,7 @@ fun AccountView(navController: NavHostController, mainPadding: PaddingValues) {
                     )
                 )
             }
+            item(key = "screenshot_hint") { ScreenshotProtectionHint(Modifier.padding(horizontal = 16.dp)) }
         }
     }
 
