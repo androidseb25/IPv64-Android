@@ -220,11 +220,15 @@ class MainActivity : AppCompatActivity() {
 
                     // What's new einmal nach einem Update zeigen: nicht gesperrt, auf einer Tab-Route und nicht,
                     // solange die Push-Einrichtung ansteht (dann beim nächsten Tab-Wechsel erneut)
+                    // Automatisch geöffnet: ohne Tab-Leiste, bis What's new verlassen wird
+                    var whatsNewIntro by rememberSaveable { mutableStateOf(false) }
                     LaunchedEffect(currentRoute, isLocked) {
+                        if (currentRoute != Tabs.getRoute(Tab.whats_new)) whatsNewIntro = false
                         if (isLocked || currentRoute !in bottomTabRoutes) return@LaunchedEffect
                         if (PreferencesManager.loadInt(ctx, WHATS_NEW_SEEN) >= BuildConfig.VERSION_CODE) return@LaunchedEffect
                         if (PushSetupStore.shouldShow(ctx)) return@LaunchedEffect
                         PreferencesManager.saveInt(ctx, WHATS_NEW_SEEN, BuildConfig.VERSION_CODE)
+                        whatsNewIntro = true
                         navController.navigate(Tabs.getRoute(Tab.whats_new)) { launchSingleTop = true }
                     }
 
@@ -233,7 +237,8 @@ class MainActivity : AppCompatActivity() {
                         modifier = if (isLocked) Modifier.clearAndSetSemantics {} else Modifier,
                         bottomBar = {
                         if (currentRoute != Tabs.Companion.getRoute(Tab.login) &&
-                            currentRoute != Tabs.Companion.getRoute(Tab.push_setup)
+                            currentRoute != Tabs.Companion.getRoute(Tab.push_setup) &&
+                            !(whatsNewIntro && currentRoute == Tabs.getRoute(Tab.whats_new))
                         )
                             TabView(Tabs.tabList, navController)
                     }) { mainPadding ->

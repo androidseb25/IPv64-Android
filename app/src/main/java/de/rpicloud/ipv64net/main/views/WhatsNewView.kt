@@ -19,6 +19,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.os.LocaleListCompat
 import androidx.navigation.NavHostController
+import de.rpicloud.ipv64net.BuildConfig
 import de.rpicloud.ipv64net.R
 import de.rpicloud.ipv64net.main.views.common.ActionSheet
 import de.rpicloud.ipv64net.main.views.common.GroupDivider
@@ -50,7 +51,7 @@ fun WhatsNewView(navController: NavHostController, mainPadding: PaddingValues) {
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             item {
-                ListGroup {
+                ListGroup(stringResource(R.string.app_settings_build, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE)) {
                     whatsNewEntries.forEachIndexed { i, e ->
                         if (i > 0) GroupDivider(56.dp)
                         ListRow(
