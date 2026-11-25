@@ -1,5 +1,8 @@
 package de.rpicloud.ipv64net.main.views.monitoring
 
+import de.rpicloud.ipv64net.R
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -102,13 +105,13 @@ fun FailoverEditView(navController: NavHostController, mainPadding: PaddingValue
     fun save() {
         val trimmed = name.trim()
         if (trimmed.isEmpty()) {
-            nameError = "Enter a name."
+            nameError = ctx.getString(R.string.mon_fe_name_req)
             return
         }
         nameError = null
         val orig = original
         if (orig == null) {
-            req.launch(scope, spinner = "Creating...") {
+            req.launch(scope, spinner = ctx.getString(R.string.mon_fe_creating)) {
                 val created = ipv64Retrying {
                     IPv64Client.get(ctx).failover.create(
                         CreateFailoverPolicyRequest(
@@ -147,15 +150,17 @@ fun FailoverEditView(navController: NavHostController, mainPadding: PaddingValue
             return
         }
         val pid = orig.id ?: return
-        req.launch(scope, spinner = "Saving...") {
+        req.launch(scope, spinner = ctx.getString(R.string.mon_fe_saving)) {
             val updated = ipv64Retrying { IPv64Client.get(ctx).failover.update(pid, request) }
             FailoverCache.upsert(updated) { it.id == updated.id }
             navController.popBackStack()
         }
     }
 
+    val modeTitles = FailoverMode.entries.associateWith { it.failoverTitle() }
+    val linkingTitles = FailoverLinking.entries.associateWith { it.failoverTitle() }
     ScreenScaffold(
-        title = if (isEdit) Tabs.getLabel(Tab.failover_edit) else "New failover policy",
+        title = if (isEdit) Tabs.getLabel(Tab.failover_edit) else stringResource(R.string.mon_fo_new_policy),
         navController = navController,
         mainPadding = mainPadding
     ) {
@@ -168,21 +173,21 @@ fun FailoverEditView(navController: NavHostController, mainPadding: PaddingValue
                     .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                FormSection("General") {
+                FormSection(stringResource(R.string.mon_fe_general)) {
                     FormTextField(
-                        label = "Name",
+                        label = stringResource(R.string.mon_name),
                         value = name,
                         onValue = { name = it; nameError = null },
                         supporting = nameError,
                     )
                 }
 
-                FormSection("Switching") {
+                FormSection(stringResource(R.string.mon_fe_switching)) {
                     FormDropdown(
-                        label = "Mode",
+                        label = stringResource(R.string.mon_fe_mode),
                         value = mode,
                         options = FailoverMode.entries.toList(),
-                        labelOf = { it.failoverTitle() },
+                        labelOf = { modeTitles[it].orEmpty() },
                         onSelect = { mode = it }
                     )
                     Text(
@@ -191,40 +196,39 @@ fun FailoverEditView(navController: NavHostController, mainPadding: PaddingValue
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     ChannelSwitchRow(
-                        title = "Fall back only when all monitors are UP",
-                        subtitle = "Only relevant for automatic fallback.",
+                        title = stringResource(R.string.mon_fd_fb_all),
+                        subtitle = stringResource(R.string.mon_fe_fb_sub),
                         checked = fallbackAll,
                         onCheckedChange = { fallbackAll = it },
                         enabled = mode == FailoverMode.AUTO_FAILOVER_AND_FALLBACK
                     )
                 }
 
-                FormSection("Monitors") {
+                FormSection(stringResource(R.string.mon_fe_monitors)) {
                     FormDropdown(
-                        label = "Monitor logic",
+                        label = stringResource(R.string.mon_fe_logic),
                         value = linking,
                         options = FailoverLinking.entries.toList(),
-                        labelOf = { it.failoverTitle() },
+                        labelOf = { linkingTitles[it].orEmpty() },
                         onSelect = { linking = it },
                         enabled = !linkingLocked
                     )
                     Text(
-                        if (linkingLocked) "The logic cannot be changed while a failover is active."
-                        else "Monitors are added and removed on the policy page after saving.",
+                        stringResource(if (linkingLocked) R.string.mon_fe_locked else R.string.mon_fe_hint),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
 
-                FormSection("Notifications") {
+                FormSection(stringResource(R.string.mon_fe_notifs)) {
                     ChannelSwitchRow(
-                        title = "Send notifications",
+                        title = stringResource(R.string.mon_fe_send),
                         checked = notifications,
                         onCheckedChange = { notifications = it }
                     )
                     ChannelSwitchRow(
-                        title = "Account e-mail",
-                        subtitle = "Sends an e-mail to the address of your IPv64 account.",
+                        title = stringResource(R.string.mon_fe_email),
+                        subtitle = stringResource(R.string.mon_fe_email_d),
                         checked = accountEmail,
                         onCheckedChange = { accountEmail = it },
                         enabled = notifications
@@ -232,8 +236,7 @@ fun FailoverEditView(navController: NavHostController, mainPadding: PaddingValue
                     val others = original?.otherIntegrations()?.size ?: 0
                     if (others > 0) {
                         Text(
-                            "$others classic integration" + (if (others == 1) " is" else "s are") +
-                                    " also linked and stay unchanged. Manage them at ipv64.net.",
+                            pluralStringResource(R.plurals.mon_fe_classic, others, others),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -244,7 +247,7 @@ fun FailoverEditView(navController: NavHostController, mainPadding: PaddingValue
                     onClick = { save() },
                     enabled = !req.isBusy,
                     modifier = Modifier.fillMaxWidth()
-                ) { Text(if (isEdit) "Save" else "Create") }
+                ) { Text(stringResource(if (isEdit) R.string.mon_save else R.string.mon_fe_create)) }
             }
         }
     }

@@ -55,6 +55,7 @@ import de.sr.ipv64.IPv64Exception
 import de.sr.ipv64.model.LogEntry
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.isActive
+import de.rpicloud.ipv64net.helper.AppStrings
 
 // Einträge pro Gruppe in der Liste
 private const val LOG_CHUNK = 10
@@ -97,7 +98,7 @@ fun LogView(navController: NavHostController, mainPadding: PaddingValues) {
         }
         loadJob = req.launch(
             scope,
-            spinner = if (reset) "Loading..." else null,
+            spinner = if (reset) AppStrings.get(R.string.app_loading) else null,
             retry = { if (reset) loadPage(true) else { pagingFailed = false; loadPage(false) } },
             // Nur der aktuelle Abruf setzt die Anzeige zurück
             onFinally = { if (gen == loadGen) isLoadingMore = false }
@@ -130,7 +131,7 @@ fun LogView(navController: NavHostController, mainPadding: PaddingValues) {
                     IconButton(onClick = { navController.popBackStack() }) {
                         Icon(
                             painter = painterResource(id = R.drawable.arrow_back_24px),
-                            contentDescription = "Close"
+                            contentDescription = stringResource(R.string.app_close)
                         )
                     }
                 }
@@ -155,10 +156,10 @@ fun LogView(navController: NavHostController, mainPadding: PaddingValues) {
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 if (loaded && logList.isEmpty()) {
-                    item(key = "empty") { EmptyState("No logs yet.") }
+                    item(key = "empty") { EmptyState(stringResource(R.string.app_logs_empty)) }
                 } else if (firstPageFailed && logList.isEmpty()) {
                     item(key = "failed") {
-                        EmptyState("Logs could not be loaded.", actionLabel = "Retry", onAction = { loadPage(reset = true) })
+                        EmptyState(stringResource(R.string.app_logs_failed), actionLabel = stringResource(R.string.retry), onAction = { loadPage(reset = true) })
                     }
                 }
                 // Je 10 Einträge eine Gruppe: die Liste bleibt lazy, wirkt aber wie eine Fläche
@@ -189,7 +190,7 @@ fun LogView(navController: NavHostController, mainPadding: PaddingValues) {
                     retentionDays?.let { days ->
                         item(key = "retention") {
                             Text(
-                                "Logs are kept for $days days",
+                                stringResource(R.string.app_logs_retention, days),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 textAlign = TextAlign.Center,

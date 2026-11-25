@@ -1,6 +1,7 @@
 package de.rpicloud.ipv64net.main.views
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -73,8 +74,6 @@ import de.sr.ipv64.node64.model.MeasurementStatus
 import de.sr.ipv64.node64.model.Stats
 import de.sr.ipv64.node64.model.StatsRange
 
-private const val HINT = "Check the connection under More → Nodes."
-
 // Detailansicht eines Checks, der auf einer direkt verbundenen Node läuft (lokale Node-API)
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -115,7 +114,7 @@ fun NodeCheckDetailView(navController: NavHostController, mainPadding: PaddingVa
     fun load() {
         val tk = token
         if (client == null || tk == null) {
-            nodeError = "No local access stored for this node."
+            nodeError = ctx.getString(R.string.dom_nc_no_local_access)
             return
         }
         statsCache.clear()
@@ -158,17 +157,17 @@ fun NodeCheckDetailView(navController: NavHostController, mainPadding: PaddingVa
     }
 
     ScreenScaffold(
-        title = chk?.name ?: "Healthcheck", navController = navController, mainPadding = mainPadding,
+        title = chk?.name ?: stringResource(R.string.dom_hc_title), navController = navController, mainPadding = mainPadding,
         actions = {
             IconButton(onClick = { load() }) {
-                Icon(painterResource(R.drawable.refresh_24px), contentDescription = "Refresh")
+                Icon(painterResource(R.drawable.refresh_24px), contentDescription = stringResource(R.string.dom_refresh))
             }
             // Typen, die das Package nicht kennt (type == null), ließen sich nicht speichern
             IconButton(enabled = chk?.type != null, onClick = {
                 navController.navigateWithArgs(Tab.node_check_edit, NavKeys.SELECTED_NODE_ID to nodeId, NavKeys.NODE_CHECK_TOKEN to token)
-            }) { Icon(painterResource(R.drawable.edit_24px), contentDescription = "Edit") }
+            }) { Icon(painterResource(R.drawable.edit_24px), contentDescription = stringResource(R.string.dom_edit)) }
             IconButton(enabled = chk != null, onClick = { confirmDelete = true }) {
-                Icon(painterResource(R.drawable.delete_24px), contentDescription = "Delete")
+                Icon(painterResource(R.drawable.delete_24px), contentDescription = stringResource(R.string.dom_delete))
             }
         }
     ) {
@@ -178,7 +177,7 @@ fun NodeCheckDetailView(navController: NavHostController, mainPadding: PaddingVa
                 spacedItem {
                     ListGroup {
                         GroupText(nodeError.orEmpty(), error = true)
-                        GroupText(HINT)
+                        GroupText(stringResource(R.string.dom_hc_check_connection))
                     }
                 }
             }
@@ -195,67 +194,67 @@ fun NodeCheckDetailView(navController: NavHostController, mainPadding: PaddingVa
                     }
                 }
                 spacedItem {
-                    ExpandableListGroup("Status", statusExpanded, { statusExpanded = !statusExpanded }) {
+                    ExpandableListGroup(stringResource(R.string.dom_hc_status), statusExpanded, { statusExpanded = !statusExpanded }) {
                         val rows = listOf(
-                            InfoItem("Since", st?.since?.realOrNull()?.formatGermanTime()),
-                            InfoItem("Last check", st?.lastCheckAt?.let { "${it.formatGermanTime()} (${it.formatRelative()})" }),
-                            InfoItem("Last status", st?.lastStatus),
-                            InfoItem("Latency", st?.lastLatencyMs?.formatLatency()),
-                            InfoItem("Reason", st?.lastReason),
-                            InfoItem("Message", st?.lastMessage),
-                            InfoItem("Down since", st?.downSince?.realOrNull()?.formatGermanTime(), valueColor = MaterialTheme.colorScheme.error),
-                            InfoItem("Interval", d.intervalSeconds?.let { "$it s" }),
-                            InfoItem("Description", d.description)
+                            InfoItem(stringResource(R.string.dom_hc_since), st?.since?.realOrNull()?.formatGermanTime()),
+                            InfoItem(stringResource(R.string.dom_hc_last_check), st?.lastCheckAt?.let { "${it.formatGermanTime()} (${it.formatRelative()})" }),
+                            InfoItem(stringResource(R.string.dom_hc_last_status), st?.lastStatus),
+                            InfoItem(stringResource(R.string.dom_hc_latency), st?.lastLatencyMs?.formatLatency()),
+                            InfoItem(stringResource(R.string.dom_hc_reason), st?.lastReason),
+                            InfoItem(stringResource(R.string.dom_hc_message), st?.lastMessage),
+                            InfoItem(stringResource(R.string.dom_hc_down_since), st?.downSince?.realOrNull()?.formatGermanTime(), valueColor = MaterialTheme.colorScheme.error),
+                            InfoItem(stringResource(R.string.dom_hc_f_interval), d.intervalSeconds?.let { "$it s" }),
+                            InfoItem(stringResource(R.string.dom_hc_f_description), d.description)
                         ).filter { !it.value.isNullOrBlank() }
-                        if (rows.isEmpty()) GroupText("No status yet") else InfoRows(rows)
+                        if (rows.isEmpty()) GroupText(stringResource(R.string.dom_hc_no_status)) else InfoRows(rows)
                     }
                 }
                 spacedItem {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         ActionTile(
                             if (d.paused == true) R.drawable.play_arrow_24px else R.drawable.pause_24px,
-                            if (d.paused == true) "Resume" else "Pause",
+                            if (d.paused == true) stringResource(R.string.dom_hc_resume) else stringResource(R.string.dom_hc_pause),
                             {
-                                act(if (d.paused == true) "Resuming..." else "Pausing...") {
+                                act(ctx.getString(if (d.paused == true) R.string.dom_nc_resuming else R.string.dom_nc_pausing)) {
                                     if (d.paused == true) client?.checks?.resume(tk) else client?.checks?.pause(tk)
                                 }
                             }, Modifier.weight(1f)
                         )
-                        ActionTile(R.drawable.refresh_24px, "Run now", { act("Running...") { client?.checks?.run(tk) } }, Modifier.weight(1f))
+                        ActionTile(R.drawable.refresh_24px, stringResource(R.string.dom_hc_run_now), { act(ctx.getString(R.string.dom_nc_running)) { client?.checks?.run(tk) } }, Modifier.weight(1f))
                     }
                 }
                 if (measurements.isNotEmpty()) {
                     spacedItem {
-                        ListGroup("Recent checks") {
+                        ListGroup(stringResource(R.string.dom_hc_recent_checks)) {
                             Box(Modifier.padding(16.dp)) {
-                                StatusPillsBar(measurements.map { it.stateUi() }, "checks")
+                                StatusPillsBar(measurements.map { it.stateUi() }, stringResource(R.string.dom_hc_checks_noun))
                             }
                         }
                     }
                 }
                 spacedItem {
-                    ExpandableListGroup("Statistics", statsExpanded, { statsExpanded = !statsExpanded }) {
+                    ExpandableListGroup(stringResource(R.string.dom_hc_statistics), statsExpanded, { statsExpanded = !statsExpanded }) {
                         Column(Modifier.padding(16.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             FilterChipRow(options = StatsRange.entries, selected = range, label = { it.chipLabel() }, onSelect = { range = it })
                             val s = statsCache[range]
                             when {
                                 statsError != null -> Text(statsError.orEmpty(), color = MaterialTheme.colorScheme.error)
-                                statsLoading && s == null -> Text("Loading...", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                s == null -> Text("No data", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                statsLoading && s == null -> Text(stringResource(R.string.dom_loading), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                s == null -> Text(stringResource(R.string.dom_hc_no_data), color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 else -> {
-                                    InfoRow("Uptime", s.upPercent.formatPercent())
-                                    InfoRow("Measurements", s.count?.toString() ?: "–")
-                                    InfoRow("Response time", "min ${s.minMs.formatLatency()} · avg ${s.avgMs.formatLatency()} · max ${s.maxMs.formatLatency()}")
+                                    InfoRow(stringResource(R.string.dom_nc_uptime), s.upPercent.formatPercent())
+                                    InfoRow(stringResource(R.string.dom_hc_measurements), s.count?.toString() ?: "–")
+                                    InfoRow(stringResource(R.string.dom_nc_response_time), stringResource(R.string.dom_nc_response_value, s.minMs.formatLatency(), s.avgMs.formatLatency(), s.maxMs.formatLatency()))
                                 }
                             }
                         }
                     }
                 }
                 spacedItem {
-                    ExpandableListGroup("Incidents", incidentsExpanded, { incidentsExpanded = !incidentsExpanded }) {
+                    ExpandableListGroup(stringResource(R.string.dom_hc_incidents), incidentsExpanded, { incidentsExpanded = !incidentsExpanded }) {
                         when {
                             incidentsError != null -> GroupText(incidentsError.orEmpty(), error = true)
-                            incidents.isEmpty() -> ListRow("No incidents")
+                            incidents.isEmpty() -> ListRow(stringResource(R.string.dom_hc_no_incidents))
                             else -> incidents.forEachIndexed { i, inc ->
                                 if (i > 0) GroupDivider()
                                 NodeIncidentRow(inc)
@@ -264,10 +263,10 @@ fun NodeCheckDetailView(navController: NavHostController, mainPadding: PaddingVa
                     }
                 }
                 spacedItem {
-                    ExpandableListGroup("Events", eventsExpanded, { eventsExpanded = !eventsExpanded }) {
+                    ExpandableListGroup(stringResource(R.string.dom_hc_events), eventsExpanded, { eventsExpanded = !eventsExpanded }) {
                         when {
                             eventsError != null -> GroupText(eventsError.orEmpty(), error = true)
-                            events.isEmpty() -> ListRow("No events")
+                            events.isEmpty() -> ListRow(stringResource(R.string.dom_hc_no_events))
                             else -> events.forEachIndexed { i, event ->
                                 if (i > 0) GroupDivider()
                                 NodeEventRow(event)
@@ -281,13 +280,13 @@ fun NodeCheckDetailView(navController: NavHostController, mainPadding: PaddingVa
 
     if (confirmDelete) {
         ConfirmDialog(
-            title = "Delete healthcheck?", text = "\"${chk?.name.orEmpty()}\" will be removed from the node.",
-            confirmLabel = "Delete", destructive = true,
+            title = stringResource(R.string.dom_nc_delete_q), text = stringResource(R.string.dom_nc_delete_text, chk?.name.orEmpty()),
+            confirmLabel = stringResource(R.string.dom_delete), destructive = true,
             onDismiss = { confirmDelete = false },
             onConfirm = {
                 confirmDelete = false
                 val tk = token ?: return@ConfirmDialog
-                req.launch(scope, spinner = "Deleting...", onError = { e ->
+                req.launch(scope, spinner = ctx.getString(R.string.dom_deleting), onError = { e ->
                     localNodeError(e).let { req.message(it.first, it.second, R.drawable.warning_24px) }; true
                 }) {
                     client?.checks?.delete(tk)
@@ -330,9 +329,9 @@ private fun NodeEventRow(ev: Event) {
     val lines = listOfNotNull(
         if (!ev.from.isNullOrBlank() || !ev.to.isNullOrBlank()) "${ev.from.orEmpty().ifBlank { "–" }} → ${ev.to.orEmpty().ifBlank { "–" }}" else null,
         listOfNotNull(
-            ev.durationSeconds?.let { "after ${it.formatDuration()}" },
-            ev.flaps?.takeIf { it > 0 }?.let { "$it flaps" },
-            "silent".takeIf { ev.silent == true }
+            ev.durationSeconds?.let { stringResource(R.string.dom_hc_after, it.formatDuration()) },
+            ev.flaps?.takeIf { it > 0 }?.let { stringResource(R.string.dom_hc_flaps, it) },
+            stringResource(R.string.dom_hc_silent).takeIf { ev.silent == true }
         ).takeIf { it.isNotEmpty() }?.joinToString(" · "),
         ev.message?.takeIf { it.isNotBlank() } ?: ev.reason?.takeIf { it.isNotBlank() },
         ev.time?.formatGermanTime()
@@ -348,13 +347,13 @@ private fun NodeIncidentRow(inc: Incident) {
     val open = inc.open == true
     val color = if (open) Hc2StateUi.DOWN.color else Hc2StateUi.UP.color
     val lines = listOfNotNull(
-        inc.startedAt?.let { "Started ${it.formatGermanTime()}" },
-        inc.endedAt?.let { "Ended ${it.formatGermanTime()}" },
+        inc.startedAt?.let { stringResource(R.string.dom_hc_started, it.formatGermanTime()) },
+        inc.endedAt?.let { stringResource(R.string.dom_hc_ended, it.formatGermanTime()) },
         inc.message?.takeIf { it.isNotBlank() } ?: inc.reason?.takeIf { it.isNotBlank() }
     )
     ListRow(
-        title = if (open) "Open incident" else "Resolved incident",
+        title = if (open) stringResource(R.string.dom_hc_open_incident) else stringResource(R.string.dom_hc_resolved_incident),
         subtitle = lines.joinToString("\n").ifEmpty { null }, subtitleMaxLines = 6,
-        trailing = { StatusChip(if (open) "Open" else "Resolved", colorResource(color)) }, showChevron = false
+        trailing = { StatusChip(if (open) stringResource(R.string.dom_hc_open) else stringResource(R.string.dom_hc_resolved), colorResource(color)) }, showChevron = false
     )
 }

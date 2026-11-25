@@ -89,6 +89,8 @@ import de.rpicloud.ipv64net.models.Tabs
 import de.sr.ipv64.IPv64Exception
 import de.sr.ipv64.model.Hc2Channel
 import kotlinx.coroutines.launch
+import androidx.compose.ui.res.stringResource
+import de.rpicloud.ipv64net.helper.AppStrings
 
 /**
  * Einrichtung der Push-Benachrichtigungen (beim ersten Start und später aus dem Benachrichtigungs-Tab):
@@ -142,7 +144,7 @@ fun PushSetupView(navController: NavHostController, mainPadding: PaddingValues) 
     fun register(adoptChannelId: Long? = null, createNew: Boolean = false) {
         val name = deviceName.trim()
         if (name.isEmpty()) return
-        spinnerText = "Registering this device..."
+        spinnerText = AppStrings.get(R.string.app_ps_registering)
         scope.launch {
             try {
                 val result = PushChannelRegistrar.registerThisDevice(
@@ -179,15 +181,15 @@ fun PushSetupView(navController: NavHostController, mainPadding: PaddingValues) 
 
     fun sendTest() {
         val id = deviceChannel?.id ?: return
-        spinnerText = "Sending test..."
+        spinnerText = AppStrings.get(R.string.app_sending_test)
         scope.launch {
             try {
                 val result = ipv64Retrying { IPv64Client.get(ctx).hc2.channels.test(id) }
                 Hc2ChannelCache.invalidate()
                 testText = when {
-                    result.sent == true -> "Sent – you should get a push now."
-                    result.queuedAtNode == true -> "Queued – you should get a push shortly."
-                    else -> "The server did not send the test notification."
+                    result.sent == true -> AppStrings.get(R.string.app_ps_sent)
+                    result.queuedAtNode == true -> AppStrings.get(R.string.app_ps_queued)
+                    else -> AppStrings.get(R.string.app_ps_not_sent)
                 }
             } catch (e: IPv64Exception) {
                 dialog.error(e.toError(IPv64Context.Other))
@@ -241,7 +243,7 @@ fun PushSetupView(navController: NavHostController, mainPadding: PaddingValues) 
                 modifier = Modifier.statusBarsPadding(),
                 actions = {
                     TextButton(onClick = { finish() }) {
-                        Text(if (registered) "Done" else "Skip")
+                        Text(if (registered) stringResource(R.string.app_done) else stringResource(R.string.app_skip))
                     }
                 }
             )
@@ -267,43 +269,42 @@ fun PushSetupView(navController: NavHostController, mainPadding: PaddingValues) 
                     modifier = Modifier.size(32.dp)
                 )
                 Text(
-                    "Get a push notification on this device when a healthcheck goes down or recovers.",
+                    stringResource(R.string.app_ps_intro),
                     style = MaterialTheme.typography.bodyMedium,
                     modifier = Modifier.padding(start = 12.dp)
                 )
             }
 
             // Schritt 1: Berechtigung
-            PushSetupStepCard(number = 1, title = "Allow notifications", done = permission.notificationsOk) {
+            PushSetupStepCard(number = 1, title = stringResource(R.string.app_ps_step_allow), done = permission.notificationsOk) {
                 if (permission.notificationsOk) {
-                    Text("Notifications are allowed.", style = MaterialTheme.typography.bodySmall)
+                    Text(stringResource(R.string.app_ps_allowed), style = MaterialTheme.typography.bodySmall)
                 } else {
                     NotificationPermissionActions(permission)
                 }
             }
 
             // Schritt 2: Gerät registrieren
-            PushSetupStepCard(number = 2, title = "Register this device", done = registered) {
+            PushSetupStepCard(number = 2, title = stringResource(R.string.app_ps_step_register), done = registered) {
                 val channel = deviceChannel
                 if (channel != null && registered) {
                     Text(
                         when {
-                            detectedOnOpen -> "Already registered as “${channel.displayName}”. Its existing settings are kept."
-                            reusedExisting -> "Using the existing channel “${channel.displayName}” with your settings."
-                            else -> "Registered as “${channel.displayName}”."
+                            detectedOnOpen -> stringResource(R.string.app_ps_already, channel.displayName)
+                            reusedExisting -> stringResource(R.string.app_ps_reused, channel.displayName)
+                            else -> stringResource(R.string.app_ps_registered, channel.displayName)
                         },
                         style = MaterialTheme.typography.bodySmall
                     )
                 } else if (appSupported == false) {
                     Text(
-                        "Push notifications to the IPv64 app are not supported by the server yet. You can skip this step.",
+                        stringResource(R.string.app_ps_unsupported),
                         style = MaterialTheme.typography.bodySmall
                     )
                 } else {
                     if (!PushSetupStore.isSecNtfyConfigured(ctx)) {
                         Text(
-                            "The push service is not configured on this device yet. Registering may fail; " +
-                                    "try logging in again if it does.",
+                            stringResource(R.string.app_ps_not_configured),
                             style = MaterialTheme.typography.bodySmall,
                             color = colorResource(R.color.ipv64_orange)
                         )
@@ -311,46 +312,46 @@ fun PushSetupView(navController: NavHostController, mainPadding: PaddingValues) 
                     OutlinedTextField(
                         value = deviceName,
                         onValueChange = { deviceName = it },
-                        label = { Text("Device name *") },
+                        label = { Text(stringResource(R.string.app_ps_device_name)) },
                         singleLine = true,
                         isError = deviceName.isBlank(),
                         modifier = Modifier.fillMaxWidth()
                     )
                     ChannelSwitchRow(
-                        title = "Notify when a check goes down",
+                        title = stringResource(R.string.app_notify_down),
                         checked = notifyDown,
                         onCheckedChange = { notifyDown = it }
                     )
                     ChannelSwitchRow(
-                        title = "Notify when a check recovers",
+                        title = stringResource(R.string.app_notify_up),
                         checked = notifyUp,
                         onCheckedChange = { notifyUp = it }
                     )
                     ChannelSwitchRow(
-                        title = "Use as default channel",
-                        subtitle = "Checks without explicit channels notify default channels.",
+                        title = stringResource(R.string.app_ps_use_default),
+                        subtitle = stringResource(R.string.app_chs_default_sub),
                         checked = useAsDefault,
                         onCheckedChange = { useAsDefault = it }
                     )
                     Button(
                         onClick = { register() },
                         enabled = initialLoadDone && deviceName.isNotBlank()
-                    ) { Text("Add this device") }
+                    ) { Text(stringResource(R.string.app_ps_add)) }
                 }
             }
 
             // Schritt 3: Test
-            PushSetupStepCard(number = 3, title = "Send a test", done = false, enabled = registered) {
+            PushSetupStepCard(number = 3, title = stringResource(R.string.app_ps_step_test), done = false, enabled = registered) {
                 if (!registered) {
                     Text(
-                        "Register this device first.",
+                        stringResource(R.string.app_ps_register_first),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 } else {
                     if (!permission.notificationsOk) {
                         Text(
-                            "Notifications are not allowed yet, so the test push won't be shown.",
+                            stringResource(R.string.app_ps_not_allowed),
                             style = MaterialTheme.typography.bodySmall,
                             color = colorResource(R.color.ipv64_orange)
                         )
@@ -361,10 +362,10 @@ fun PushSetupView(navController: NavHostController, mainPadding: PaddingValues) 
                             contentDescription = null,
                             modifier = Modifier.size(18.dp)
                         )
-                        Text("Send test notification", modifier = Modifier.padding(start = 8.dp))
+                        Text(stringResource(R.string.app_send_test_notification), modifier = Modifier.padding(start = 8.dp))
                     }
                     testText?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
-                    Button(onClick = { finish() }, modifier = Modifier.fillMaxWidth()) { Text("Done") }
+                    Button(onClick = { finish() }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.app_done)) }
                 }
             }
         }
@@ -373,11 +374,10 @@ fun PushSetupView(navController: NavHostController, mainPadding: PaddingValues) 
     // Es gibt App-Kanäle, die nicht als dieses Gerät erkannt wurden: übernehmen statt doppelt anlegen
     candidates?.let { list ->
         ActionSheet(
-            title = "Existing app channels",
+            title = stringResource(R.string.app_ps_existing_title),
             onDismiss = { candidates = null },
-            subtitle = "This account already has app channels. If one of them is this device (for example after " +
-                    "reinstalling the app or using a new API key), use it to avoid duplicate notifications.",
-            confirmLabel = "Create new",
+            subtitle = stringResource(R.string.app_ps_existing_text),
+            confirmLabel = stringResource(R.string.app_ps_create_new),
             onConfirm = {
                 candidates = null
                 register(createNew = true)
@@ -392,7 +392,7 @@ fun PushSetupView(navController: NavHostController, mainPadding: PaddingValues) 
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(
-                        "Use existing channel “${ch.displayName}”",
+                        stringResource(R.string.app_ps_use_existing, ch.displayName),
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -438,7 +438,7 @@ private fun PushSetupStepCard(
                     if (done) {
                         Icon(
                             painter = painterResource(id = R.drawable.verified_24px),
-                            contentDescription = "Done",
+                            contentDescription = stringResource(R.string.app_done),
                             tint = green,
                             modifier = Modifier.size(18.dp)
                         )
@@ -530,16 +530,16 @@ internal fun rememberNotificationPermissionState(): NotificationPermissionState 
 internal fun NotificationPermissionActions(permission: NotificationPermissionState) {
     val canRequest = permission.canRequest
     Text(
-        if (canRequest) "Allow IPv64.net to show notifications so alerts can reach you."
-        else "Notifications are turned off for IPv64.net. Turn them on in the system settings.",
+        if (canRequest) stringResource(R.string.app_ps_allow_hint)
+        else stringResource(R.string.app_ps_off_hint),
         style = MaterialTheme.typography.bodySmall
     )
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         if (canRequest) {
-            Button(onClick = { permission.request() }) { Text("Allow notifications") }
-            OutlinedButton(onClick = { permission.openSettings() }) { Text("Settings") }
+            Button(onClick = { permission.request() }) { Text(stringResource(R.string.app_ps_step_allow)) }
+            OutlinedButton(onClick = { permission.openSettings() }) { Text(stringResource(R.string.app_settings)) }
         } else {
-            Button(onClick = { permission.openSettings() }) { Text("Open settings") }
+            Button(onClick = { permission.openSettings() }) { Text(stringResource(R.string.app_open_settings)) }
         }
     }
 }

@@ -8,6 +8,7 @@ import androidx.biometric.BiometricManager.Authenticators.DEVICE_CREDENTIAL
 import androidx.biometric.BiometricPrompt
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.receiveAsFlow
+import de.rpicloud.ipv64net.R
 
 class BiometricPromptManager(
     private val activity: AppCompatActivity
@@ -28,7 +29,7 @@ class BiometricPromptManager(
             .setAllowedAuthenticators(authenticator)
 
         if (Build.VERSION.SDK_INT < 30) {
-            promptInfo.setNegativeButtonText("Cancel")
+            promptInfo.setNegativeButtonText(AppStrings.get(activity, R.string.app_cancel))
         }
 
         when(manager.canAuthenticate(authenticator)) {

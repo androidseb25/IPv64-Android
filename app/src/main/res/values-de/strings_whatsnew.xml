@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="whatsnew_german_title">Deutsch</string>
+    <string name="whatsnew_german_text">Die App gibt es jetzt auch auf Deutsch.</string>
+    <string name="whatsnew_proxy_title">Proxy64-Diagramm</string>
+    <string name="whatsnew_proxy_text">Neues Diagramm für Anfragen und Traffic je Node, 24 Stunden oder 7 Tage, mit Werten per Berührung.</string>
+    <string name="whatsnew_cdn_title">CDN64</string>
+    <string name="whatsnew_cdn_text">Die Nutzung findest du jetzt im CDN64-Bildschirm, dazu die Domains, die du auf der Webseite ohne Node64 eingerichtet hast (Modus 3).</string>
+    <string name="whatsnew_channels_title">Kanäle</string>
+    <string name="whatsnew_channels_text">Kanäle lassen sich bearbeiten, auch der Kanal dieses Geräts.</string>
+    <string name="whatsnew_apikey_title">API-Key</string>
+    <string name="whatsnew_apikey_text">Der API-Key dieser App lässt sich kopieren.</string>
+    <string name="whatsnew_news_title">Neuigkeiten</string>
+    <string name="whatsnew_news_text">Die Neuigkeiten findest du jederzeit unter Mehr → App.</string>
+    <string name="whatsnew_fixes_title">Fehlerbehebungen</string>
+    <string name="whatsnew_fixes_text">Die DynDNS-IP-Prüfung zählt keine CDN- und Failover-Einträge mehr, CDN-Domains zeigen also keine abweichende IP mehr an.</string>
+    <string name="language_title">Sprache</string>
+    <string name="language_system">Systemstandard</string>
+    <string name="language_english">English</string>
+    <string name="language_german">Deutsch</string>
+</resources>

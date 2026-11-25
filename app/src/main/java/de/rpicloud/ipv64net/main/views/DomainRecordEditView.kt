@@ -1,6 +1,7 @@
 package de.rpicloud.ipv64net.main.views
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.LazyColumn
@@ -109,7 +110,7 @@ fun DomainRecordEditView(navController: NavHostController, mainPadding: PaddingV
             navController.popBackStack()
             return
         }
-        req.launch(scope, spinner = "Saving...") {
+        req.launch(scope, spinner = ctx.getString(R.string.dom_saving)) {
             ipv64Retrying {
                 IPv64Client.get(ctx).records.update(
                     recordId,
@@ -132,12 +133,12 @@ fun DomainRecordEditView(navController: NavHostController, mainPadding: PaddingV
         mainPadding = mainPadding,
         actions = {
             IconButton(onClick = { save() }, enabled = canSave) {
-                Icon(painter = painterResource(id = R.drawable.save_24px), contentDescription = "Save")
+                Icon(painter = painterResource(id = R.drawable.save_24px), contentDescription = stringResource(R.string.dom_save))
             }
         }
     ) {
         if (recordId.isEmpty()) {
-            EmptyState("No record selected.")
+            EmptyState(stringResource(R.string.dom_no_record_selected))
         } else LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(16.dp),
@@ -146,25 +147,25 @@ fun DomainRecordEditView(navController: NavHostController, mainPadding: PaddingV
             if (orig != null) {
                 item {
                     ListGroup {
-                        InfoRow("Name", orig.fqdn ?: listOfNotNull(origPrefix.ifEmpty { null }, domain.ifEmpty { null }).joinToString("."), GroupRowPadding)
+                        InfoRow(stringResource(R.string.dom_name), orig.fqdn ?: listOfNotNull(origPrefix.ifEmpty { null }, domain.ifEmpty { null }).joinToString("."), GroupRowPadding)
                         GroupDivider()
                         InfoRow("TTL", orig.ttl?.let { "$it s" }, GroupRowPadding)
-                        orig.state?.let { GroupDivider(); InfoRow("State", it.label, GroupRowPadding) }
-                        if (orig.pendingDns == true) { GroupDivider(); InfoRow("DNS", "Change is being propagated", GroupRowPadding) }
-                        orig.updatedAt?.let { GroupDivider(); InfoRow("Last update", it.formatGermanTime(), GroupRowPadding) }
+                        orig.state?.let { GroupDivider(); InfoRow(stringResource(R.string.dom_state), it.label, GroupRowPadding) }
+                        if (orig.pendingDns == true) { GroupDivider(); InfoRow(stringResource(R.string.dom_dns), stringResource(R.string.dom_change_propagating), GroupRowPadding) }
+                        orig.updatedAt?.let { GroupDivider(); InfoRow(stringResource(R.string.dom_last_update), it.formatGermanTime(), GroupRowPadding) }
                     }
                 }
                 if (locked) {
                     item {
-                        FormSection("Locked") {
-                            Text(orig.lockReason ?: "This record cannot be edited.", style = MaterialTheme.typography.bodyMedium)
+                        FormSection(stringResource(R.string.dom_locked)) {
+                            Text(orig.lockReason ?: stringResource(R.string.dom_record_cannot_edit), style = MaterialTheme.typography.bodyMedium)
                         }
                     }
                 }
                 item {
-                    FormSection("Record") {
+                    FormSection(stringResource(R.string.dom_record)) {
                         FormDropdown(
-                            label = "Type",
+                            label = stringResource(R.string.dom_type),
                             value = type,
                             options = RecordType.entries.toList(),
                             labelOf = { it.value },
@@ -172,19 +173,19 @@ fun DomainRecordEditView(navController: NavHostController, mainPadding: PaddingV
                             enabled = !locked
                         )
                         FormTextField(
-                            label = "Prefix",
+                            label = stringResource(R.string.dom_prefix),
                             value = prefix,
                             onValue = { prefix = it.trim() },
-                            placeholder = "e.g. www",
-                            supporting = "Empty = the domain itself",
+                            placeholder = stringResource(R.string.dom_ph_prefix_www),
+                            supporting = stringResource(R.string.dom_empty_is_domain),
                             enabled = !locked
                         )
                         FormTextField(
-                            label = "Value",
+                            label = stringResource(R.string.dom_value),
                             value = content,
                             onValue = { content = it },
-                            placeholder = "e.g. IP, TXT record, MX \"10 mail.example.com\"",
-                            supporting = if (content.isBlank()) "Required" else null,
+                            placeholder = stringResource(R.string.dom_ph_record_value),
+                            supporting = if (content.isBlank()) stringResource(R.string.dom_required) else null,
                             singleLine = type != RecordType.TXT,
                             enabled = !locked
                         )
@@ -193,10 +194,8 @@ fun DomainRecordEditView(navController: NavHostController, mainPadding: PaddingV
                 if (!locked) {
                     item {
                         Text(
-                            if (replaces) "This change replaces the record: it gets a new ID and record token. " +
-                                    "Scripts that use the old record token must be updated."
-                            else "Changing only the IP of an A/AAAA record keeps its ID and record token. " +
-                                    "Any other change replaces the record with a new ID and token.",
+                            if (replaces) stringResource(R.string.dom_replaces_hint)
+                            else stringResource(R.string.dom_keeps_hint),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )

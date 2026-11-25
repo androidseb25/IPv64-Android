@@ -2,6 +2,19 @@
 
 All notable changes to the IPv64net Android app. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [2.3.0] - 2026-11-25
+
+### Added
+- **German:** the app is available in German; More > App > Language switches between System, English and Deutsch.
+- **Proxy64 chart:** requests and traffic per node for 24 hours or 7 days, with values on touch.
+- **CDN64:** usage now sits in the CDN64 screen, which also lists the domains set up on the website without a Node64 (Mode 3).
+- Channels can be edited, including this device's channel.
+- **Copy this app's key** in API keys.
+- **What's new** screen, shown once after an update and available under More > App.
+
+### Fixed
+- The DynDNS IP check no longer counts CDN, failover and inactive records, so CDN domains no longer show a different IP.
+
 ## [2.2.1] - 2026-11-15
 
 ### Added

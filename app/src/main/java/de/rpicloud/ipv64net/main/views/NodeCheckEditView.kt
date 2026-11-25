@@ -1,6 +1,8 @@
 package de.rpicloud.ipv64net.main.views
 
 import androidx.compose.foundation.layout.Arrangement
+import android.content.Context
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -57,7 +59,7 @@ import kotlinx.serialization.json.jsonPrimitive
  */
 
 // Lesbarer Typname wie im Account-Formular (Hc2CheckType.label)
-private fun CheckType.label() = when (this) {
+private fun CheckType.label(ctx: Context) = when (this) {
     CheckType.HTTP -> "HTTP(S)"
     CheckType.KEYWORD -> "Keyword"
     CheckType.JSON -> "JSON"
@@ -65,7 +67,7 @@ private fun CheckType.label() = when (this) {
     CheckType.ICMP -> "Ping (ICMP)"
     CheckType.TCP -> "TCP"
     CheckType.PORT -> "Port"
-    CheckType.CERT -> "Certificate"
+    CheckType.CERT -> ctx.getString(R.string.dom_nc_type_cert)
     CheckType.WHOIS -> "WHOIS"
     CheckType.PUSH -> "Push"
 }
@@ -143,20 +145,20 @@ fun NodeCheckEditView(navController: NavHostController, mainPadding: PaddingValu
 
     fun save() {
         val t = type
-        fun num(v: String, label: String): Double? = v.trim().takeIf { it.isNotEmpty() }?.let { it.toDoubleOrNull() ?: return null.also { formError = "$label must be a number." } }
+        fun num(v: String, label: String): Double? = v.trim().takeIf { it.isNotEmpty() }?.let { it.toDoubleOrNull() ?: return null.also { formError = ctx.getString(R.string.dom_nc_num_err, label) } }
         formError = null
-        val i = num(interval, "Interval"); val r = num(retries, "Retries"); val ri = num(retryInterval, "Retry interval")
-        val to = num(timeout, "Timeout"); val cto = num(connectTimeout, "Connect timeout"); val st = num(stabilize, "Stabilize")
-        val pt = num(port, "Port")
-        formError?.let { req.message("Check your input", it, R.drawable.warning_24px); return }
+        val i = num(interval, ctx.getString(R.string.dom_hc_f_interval)); val r = num(retries, ctx.getString(R.string.dom_hc_f_retries)); val ri = num(retryInterval, ctx.getString(R.string.dom_hc_f_retry_interval))
+        val to = num(timeout, ctx.getString(R.string.dom_hc_f_timeout)); val cto = num(connectTimeout, ctx.getString(R.string.dom_hc_f_connect_timeout)); val st = num(stabilize, ctx.getString(R.string.dom_hc_f_stabilize))
+        val pt = num(port, ctx.getString(R.string.dom_hc_pf_port))
+        formError?.let { req.message(ctx.getString(R.string.dom_nc_check_input), it, R.drawable.warning_24px); return }
         formError = when {
-            name.isBlank() -> "Enter a name."
-            t == null -> "Choose a type."
-            t != CheckType.PUSH && target.isBlank() -> "Enter a target."
-            t == CheckType.KEYWORD && keyword.isBlank() -> "Enter a keyword."
+            name.isBlank() -> ctx.getString(R.string.dom_nc_enter_name)
+            t == null -> ctx.getString(R.string.dom_nc_choose_type)
+            t != CheckType.PUSH && target.isBlank() -> ctx.getString(R.string.dom_nc_enter_target)
+            t == CheckType.KEYWORD && keyword.isBlank() -> ctx.getString(R.string.dom_nc_enter_keyword)
             else -> null
         }
-        formError?.let { req.message("Check your input", it, R.drawable.warning_24px); return }
+        formError?.let { req.message(ctx.getString(R.string.dom_nc_check_input), it, R.drawable.warning_24px); return }
         if (t == null || client == null) return
         val base = loaded
         // Bearbeiten erst nach erfolgreichem Laden (sonst gingen die übernommenen Felder verloren)
@@ -186,22 +188,22 @@ fun NodeCheckEditView(navController: NavHostController, mainPadding: PaddingValu
             repeatMinutes = repeatMinutes ?: base?.repeatMinutes, group = group.trim().takeIf { base != null || it.isNotEmpty() },
             nodes = base?.nodes?.takeIf { it.isNotEmpty() }
         )
-        req.launch(scope, spinner = "Saving...", onError = { fail(it) }) {
+        req.launch(scope, spinner = ctx.getString(R.string.dom_saving), onError = { fail(it) }) {
             if (token == null) client.checks.create(request) else client.checks.update(token, request)
             navController.popBackStack()
         }
     }
 
     ScreenScaffold(
-        title = if (token == null) "New node healthcheck" else Tabs.getLabel(Tab.node_check_edit),
+        title = if (token == null) ctx.getString(R.string.dom_nc_new_title) else Tabs.getLabel(Tab.node_check_edit),
         navController = navController,
         mainPadding = mainPadding,
         actions = {
             if (loaded?.token != null) IconButton(enabled = !req.isBusy, onClick = { confirmDelete = true }) {
-                Icon(painterResource(R.drawable.delete_24px), contentDescription = "Delete")
+                Icon(painterResource(R.drawable.delete_24px), contentDescription = stringResource(R.string.dom_delete))
             }
             IconButton(enabled = !req.isBusy, onClick = { save() }) {
-                Icon(painterResource(R.drawable.save_24px), contentDescription = "Save")
+                Icon(painterResource(R.drawable.save_24px), contentDescription = stringResource(R.string.dom_save))
             }
         }
     ) {
@@ -210,55 +212,55 @@ fun NodeCheckEditView(navController: NavHostController, mainPadding: PaddingValu
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             if (client == null) {
-                Text("This node is not connected.", color = MaterialTheme.colorScheme.error)
+                Text(stringResource(R.string.dom_nc_not_connected), color = MaterialTheme.colorScheme.error)
                 return@Column
             }
             val busy = req.isBusy
-            FormTextField(label = "Name", value = name, onValue = { name = it }, enabled = !busy)
+            FormTextField(label = stringResource(R.string.dom_name), value = name, onValue = { name = it }, enabled = !busy)
             FormDropdown(
-                label = "Type", value = type, options = CheckType.entries.toList(),
-                labelOf = { it?.label() ?: "Choose…" }, onSelect = { type = it },
+                label = stringResource(R.string.dom_type), value = type, options = CheckType.entries.toList(),
+                labelOf = { it?.label(ctx) ?: ctx.getString(R.string.dom_nc_choose) }, onSelect = { type = it },
                 enabled = !busy && loaded == null
             )
             FormTextField(
-                label = "Target", value = target, onValue = { target = it }, enabled = !busy,
-                supporting = if (type == CheckType.PUSH) "Not needed for push checks." else "URL, host or domain, depending on the type.",
+                label = stringResource(R.string.dom_hc_f_target), value = target, onValue = { target = it }, enabled = !busy,
+                supporting = if (type == CheckType.PUSH) stringResource(R.string.dom_nc_target_push) else stringResource(R.string.dom_nc_target_hint),
                 keyboardType = KeyboardType.Uri
             )
-            if (type == CheckType.KEYWORD) FormTextField(label = "Keyword", value = keyword, onValue = { keyword = it }, enabled = !busy)
+            if (type == CheckType.KEYWORD) FormTextField(label = stringResource(R.string.dom_hc_pf_keyword), value = keyword, onValue = { keyword = it }, enabled = !busy)
             if (type == CheckType.TCP || type == CheckType.PORT || type == CheckType.CERT) {
-                FormNumberField(label = "Port", value = port, onValue = { port = it }, enabled = !busy)
+                FormNumberField(label = stringResource(R.string.dom_hc_pf_port), value = port, onValue = { port = it }, enabled = !busy)
             }
             if (type == CheckType.DNS) FormDropdown(
-                label = "Record type", value = recordType, options = DNS_RECORDS, labelOf = { it }, onSelect = { recordType = it }, enabled = !busy
+                label = stringResource(R.string.dom_hc_pf_record_type), value = recordType, options = DNS_RECORDS, labelOf = { it }, onSelect = { recordType = it }, enabled = !busy
             )
-            FormAccordion("Advanced", advOpen, { advOpen = !advOpen }) {
-                FormNumberField("Interval (seconds)", interval, { interval = it }, enabled = !busy)
-                FormNumberField("Retry interval (seconds)", retryInterval, { retryInterval = it }, enabled = !busy)
-                FormNumberField("Retries (0-10)", retries, { retries = it }, enabled = !busy)
-                FormNumberField("Timeout (seconds)", timeout, { timeout = it }, decimal = true, enabled = !busy)
-                FormNumberField("Connect timeout (seconds)", connectTimeout, { connectTimeout = it }, decimal = true, enabled = !busy)
-                FormNumberField("Stabilize (1-20)", stabilize, { stabilize = it }, supporting = "Measurements until the state changes", enabled = !busy)
-                FormSwitchRow("Invert result", invert, { invert = it }, enabled = !busy)
+            FormAccordion(stringResource(R.string.dom_hc_advanced), advOpen, { advOpen = !advOpen }) {
+                FormNumberField(stringResource(R.string.dom_nc_interval_s), interval, { interval = it }, enabled = !busy)
+                FormNumberField(stringResource(R.string.dom_nc_retry_interval_s), retryInterval, { retryInterval = it }, enabled = !busy)
+                FormNumberField(stringResource(R.string.dom_hc_retries_range), retries, { retries = it }, enabled = !busy)
+                FormNumberField(stringResource(R.string.dom_hc_timeout_s), timeout, { timeout = it }, decimal = true, enabled = !busy)
+                FormNumberField(stringResource(R.string.dom_hc_connect_timeout_s), connectTimeout, { connectTimeout = it }, decimal = true, enabled = !busy)
+                FormNumberField(stringResource(R.string.dom_hc_stabilize_range), stabilize, { stabilize = it }, supporting = stringResource(R.string.dom_hc_stabilize_hint), enabled = !busy)
+                FormSwitchRow(stringResource(R.string.dom_hc_f_invert), invert, { invert = it }, enabled = !busy)
                 FormDropdown(
-                    label = "IP mode", value = ipMode, options = (if (loaded?.ipMode != null) emptyList() else listOf(null)) + CheckIpMode.entries,
-                    labelOf = { it?.value ?: "Default" }, onSelect = { ipMode = it }, enabled = !busy
+                    label = stringResource(R.string.dom_hc_f_ip_mode), value = ipMode, options = (if (loaded?.ipMode != null) emptyList() else listOf(null)) + CheckIpMode.entries,
+                    labelOf = { it?.value ?: ctx.getString(R.string.dom_default) }, onSelect = { ipMode = it }, enabled = !busy
                 )
             }
-            FormAccordion("Notifications & organisation", notifOpen, { notifOpen = !notifOpen }) {
-                FormSwitchRow("Notify when down", notifyDown, { notifyDown = it }, enabled = !busy)
-                FormSwitchRow("Notify when back up", notifyUp, { notifyUp = it }, enabled = !busy)
-                FormSwitchRow("Notify when degraded", notifyDegraded, { notifyDegraded = it }, supporting = "Also notify on partial failure", enabled = !busy)
-                FormSwitchRow("Critical", critical, { critical = it }, supporting = "Ignores quiet hours", enabled = !busy)
+            FormAccordion(stringResource(R.string.dom_hc_notif_org), notifOpen, { notifOpen = !notifOpen }) {
+                FormSwitchRow(stringResource(R.string.dom_hc_notify_down), notifyDown, { notifyDown = it }, enabled = !busy)
+                FormSwitchRow(stringResource(R.string.dom_hc_notify_up), notifyUp, { notifyUp = it }, enabled = !busy)
+                FormSwitchRow(stringResource(R.string.dom_hc_notify_degraded), notifyDegraded, { notifyDegraded = it }, supporting = stringResource(R.string.dom_hc_notify_partial), enabled = !busy)
+                FormSwitchRow(stringResource(R.string.dom_hc_f_critical), critical, { critical = it }, supporting = stringResource(R.string.dom_hc_ignores_quiet), enabled = !busy)
                 FormDropdown(
-                    label = "Repeat reminder", value = repeatMinutes,
+                    label = stringResource(R.string.dom_hc_repeat_reminder), value = repeatMinutes,
                     options = (REPEAT_OPTIONS + repeatMinutes).distinct().filter { !(loaded?.repeatMinutes != null && it == null) },
-                    labelOf = { if (it == null) "Default" else repeatMinutesLabel(it) }, onSelect = { repeatMinutes = it }, enabled = !busy
+                    labelOf = { if (it == null) ctx.getString(R.string.dom_default) else repeatMinutesLabel(it) }, onSelect = { repeatMinutes = it }, enabled = !busy
                 )
-                FormTextField("Tags", tags, { tags = it }, supporting = "Comma-separated", enabled = !busy)
-                FormTextField("Group", group, { group = it }, enabled = !busy)
-                FormTextField("Description", description, { description = it }, singleLine = false, minLines = 2, enabled = !busy)
-                if (loaded == null) FormSwitchRow("Start paused", paused, { paused = it }, enabled = !busy)
+                FormTextField(stringResource(R.string.dom_hc_f_tags), tags, { tags = it }, supporting = stringResource(R.string.dom_hc_comma_separated), enabled = !busy)
+                FormTextField(stringResource(R.string.dom_hc_f_group), group, { group = it }, enabled = !busy)
+                FormTextField(stringResource(R.string.dom_hc_f_description), description, { description = it }, singleLine = false, minLines = 2, enabled = !busy)
+                if (loaded == null) FormSwitchRow(stringResource(R.string.dom_nc_start_paused), paused, { paused = it }, enabled = !busy)
             }
             formError?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
         }
@@ -266,13 +268,13 @@ fun NodeCheckEditView(navController: NavHostController, mainPadding: PaddingValu
 
     if (confirmDelete) {
         ConfirmDialog(
-            title = "Delete healthcheck?", text = "\"$name\" will be removed from the node.",
-            confirmLabel = "Delete", destructive = true,
+            title = stringResource(R.string.dom_nc_delete_q), text = stringResource(R.string.dom_nc_delete_text, name),
+            confirmLabel = stringResource(R.string.dom_delete), destructive = true,
             onDismiss = { confirmDelete = false },
             onConfirm = {
                 confirmDelete = false
                 val tk = loaded?.token ?: return@ConfirmDialog
-                req.launch(scope, spinner = "Deleting...", onError = { fail(it) }) {
+                req.launch(scope, spinner = ctx.getString(R.string.dom_deleting), onError = { fail(it) }) {
                     client?.checks?.delete(tk)
                     // Detailansicht des gelöschten Checks überspringen: zurück zur Liste
                     navController.popBackStack(Tabs.getRoute(Tab.healthcheck), false)

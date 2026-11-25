@@ -1,5 +1,8 @@
 package de.rpicloud.ipv64net.main.views.network
 
+import androidx.annotation.StringRes
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import android.content.Context
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -68,24 +71,34 @@ fun Hc2NodeDetail.withUpdate(n: Hc2Node, name: String?, location: String?, mgmt:
     hub = n.hub ?: hub
 )
 
+@Composable
 fun Hc2Node.displayName(): String =
-    name?.takeIf { it.isNotBlank() } ?: "Node …" + nodeId.orEmpty().takeLast(4)
+    name?.takeIf { it.isNotBlank() } ?: stringResource(R.string.net_node_fallback, nodeId.orEmpty().takeLast(4))
 
+@Composable
 fun Hc2NodeDetail.displayName(): String =
-    name?.takeIf { it.isNotBlank() } ?: "Node …" + nodeId.orEmpty().takeLast(4)
+    name?.takeIf { it.isNotBlank() } ?: stringResource(R.string.net_node_fallback, nodeId.orEmpty().takeLast(4))
 
-fun Hc2RemoteMgmt?.label(): String = when (this) {
-    Hc2RemoteMgmt.OFF -> "Off"
-    Hc2RemoteMgmt.READ -> "Read only"
-    Hc2RemoteMgmt.FULL -> "Full"
-    null -> "Unknown"
+@StringRes
+fun Hc2RemoteMgmt?.labelRes(): Int = when (this) {
+    Hc2RemoteMgmt.OFF -> R.string.net_off
+    Hc2RemoteMgmt.READ -> R.string.net_mgmt_read
+    Hc2RemoteMgmt.FULL -> R.string.net_mgmt_full
+    null -> R.string.net_unknown
 }
 
-fun Hc2RemoteMgmt.description(): String = when (this) {
-    Hc2RemoteMgmt.OFF -> "Remote management is off."
-    Hc2RemoteMgmt.READ -> "Read access, the node does not accept commands."
-    Hc2RemoteMgmt.FULL -> "Commands from ipv64.net (run check, repair, pause, resume) are accepted."
+@Composable
+fun Hc2RemoteMgmt?.label(): String = stringResource(labelRes())
+
+@StringRes
+fun Hc2RemoteMgmt.descriptionRes(): Int = when (this) {
+    Hc2RemoteMgmt.OFF -> R.string.net_mgmt_off_desc
+    Hc2RemoteMgmt.READ -> R.string.net_mgmt_read_desc
+    Hc2RemoteMgmt.FULL -> R.string.net_mgmt_full_desc
 }
+
+@Composable
+fun Hc2RemoteMgmt.description(): String = stringResource(descriptionRes())
 
 // Befehle sind nur mit "full" erlaubt
 fun Hc2RemoteMgmt?.allowsCommands(): Boolean = this == Hc2RemoteMgmt.FULL
@@ -109,6 +122,10 @@ suspend fun awaitNodeCommand(
 // Listenzeile
 // =============================================================================================
 
+// Zeitformat nach Gerätesprache aus einem Skeleton (z. B. "jm" für Uhrzeit)
+fun localeFormat(skeleton: String): java.text.SimpleDateFormat =
+    java.text.SimpleDateFormat(android.text.format.DateFormat.getBestDateTimePattern(java.util.Locale.getDefault(), skeleton), java.util.Locale.getDefault())
+
 // Zeile der Node-Liste (für eine ListGroup): nur Daten aus der Liste, keine Einzelabfragen
 @Composable
 fun NodeRow(node: Hc2Node, onClick: (Hc2Node) -> Unit) {
@@ -116,17 +133,17 @@ fun NodeRow(node: Hc2Node, onClick: (Hc2Node) -> Unit) {
     val meta = listOfNotNull(
         node.location?.takeIf { it.isNotBlank() },
         node.version?.takeIf { it.isNotBlank() }?.let { "v$it" },
-        node.lastSeen?.let { "seen ${it.formatRelative()}" }
+        node.lastSeen?.let { stringResource(R.string.net_node_seen, it.formatRelative()) }
     ).joinToString(" · ")
     val conflicts = node.conflicts ?: 0
-    val remote = "Remote: " + node.remoteMgmt.label() +
-            if (conflicts > 0) " · $conflicts conflict" + (if (conflicts == 1) "" else "s") else ""
+    val remote = stringResource(R.string.net_node_remote, node.remoteMgmt.label()) +
+            if (conflicts > 0) " · " + pluralStringResource(R.plurals.net_node_conflicts, conflicts, conflicts) else ""
     ListRow(
         title = node.displayName(),
         subtitle = if (meta.isNotEmpty()) "$meta\n$remote" else remote,
         trailing = {
             StatusChip(
-                if (online) "Online" else "Offline",
+                if (online) stringResource(R.string.net_online) else stringResource(R.string.net_offline),
                 colorResource(if (online) R.color.ipv64_green else R.color.ipv64_gray)
             )
         },
@@ -141,9 +158,9 @@ fun DirectNodeRow(nodeId: String, version: String?, onClick: () -> Unit) {
     val url = LocalNodeStore.get(ctx, nodeId)?.first
     val name = LocalNodeStore.name(ctx, nodeId)
     ListRow(
-        title = name?.takeIf { it.isNotBlank() } ?: ("Node …" + nodeId.takeLast(4)),
+        title = name?.takeIf { it.isNotBlank() } ?: stringResource(R.string.net_node_fallback, nodeId.takeLast(4)),
         subtitle = listOfNotNull(url?.let { it.toHttpUrlOrNull()?.host ?: it }, version?.let { "v$it" }).joinToString(" · ").takeIf { it.isNotBlank() },
-        trailing = { StatusChip("Direct", colorResource(R.color.ipv64_blue)) },
+        trailing = { StatusChip(stringResource(R.string.net_direct), colorResource(R.color.ipv64_blue)) },
         onClick = onClick
     )
 }

@@ -11,15 +11,18 @@ import de.sr.ipv64.model.Record
 import de.sr.ipv64.model.RecordState
 import de.sr.ipv64.model.RecordType
 import java.net.Inet6Address
+import androidx.annotation.StringRes
+import de.rpicloud.ipv64net.helper.AppStrings
+import de.rpicloud.ipv64net.R
 
 const val NO_IPV4 = "0.0.0.0"
 const val NO_IPV6 = "::"
 
 val Domain.IsWildcard: String
-    get() = if (wildcard == true) "yes" else "no"
+    get() = if (wildcard == true) AppStrings.get(R.string.app_yes) else AppStrings.get(R.string.app_no)
 
 val DomainDetail.IsWildcard: String
-    get() = if (wildcard == true) "yes" else "no"
+    get() = if (wildcard == true) AppStrings.get(R.string.app_yes) else AppStrings.get(R.string.app_no)
 
 // IPs der A- und AAAA-Records der Domain
 val DomainDetail.ipv4: String
@@ -28,25 +31,27 @@ val DomainDetail.ipv4: String
 val DomainDetail.ipv6: String
     get() = records.firstOrNull { it.type == RecordType.AAAA }?.content ?: NO_IPV6
 
-// Die Vergleichs-IPs sind die aktuellen IPs des Geräts, nicht die der Domain
-fun DomainDetail.isSameTypeAAddress(myIpv4: String): Boolean =
-    records.any { it.type == RecordType.A && it.content == myIpv4 }
+// Eigene (DynDNS-)Records: CDN-, Failover- und inaktive Records zählen nicht (state null = aktiv)
+fun DomainDetail.ownRecords(type: RecordType): List<Record> = records.filter {
+    it.type == type && it.state !in setOf(RecordState.CDN_RECORD, RecordState.FAILOVER_RECORD, RecordState.INACTIVE)
+}
 
-fun DomainDetail.isSameTypeAAAAAddress(myIpv6: String): Boolean =
-    records.any { it.type == RecordType.AAAA && it.content == myIpv6 }
+/** Hat die Domain überhaupt eine eigene IP (A- oder AAAA-Record)? */
+fun DomainDetail.hasIp(): Boolean = ownRecords(RecordType.A).isNotEmpty() || ownRecords(RecordType.AAAA).isNotEmpty()
 
-/** Hat die Domain überhaupt eine IP (A- oder AAAA-Record)? */
-fun DomainDetail.hasIp(): Boolean = records.any { it.type == RecordType.A || it.type == RecordType.AAAA }
-
-// Abweichung zählt nur, wenn die Domain schon einen Record dieses Typs hat und die Familie nicht ignoriert wird
-fun DomainDetail.mismatchV4(myIpv4: String): Boolean =
-    myIpv4 != NO_IPV4 && ignore != IgnoreFamily.IPV4 &&
-            records.any { it.type == RecordType.A } && !isSameTypeAAddress(myIpv4)
+// Die Vergleichs-IPs sind die aktuellen IPs des Geräts, nicht die der Domain.
+// Abweichung zählt nur, wenn die Domain schon einen eigenen Record dieses Typs hat und die Familie nicht ignoriert wird
+fun DomainDetail.mismatchV4(myIpv4: String): Boolean {
+    val own = ownRecords(RecordType.A)
+    return myIpv4 != NO_IPV4 && ignore != IgnoreFamily.IPV4 && own.isNotEmpty() && own.none { it.content == myIpv4 }
+}
 
 // Mit festem IPv6-Präfix passt die Geräteadresse nie 1:1 zum Record
-fun DomainDetail.mismatchV6(myIpv6: String): Boolean =
-    myIpv6 != NO_IPV6 && ignore != IgnoreFamily.IPV6 && ipv6Prefix.isNullOrBlank() &&
-            records.any { it.type == RecordType.AAAA } && !isSameTypeAAAAAddress(myIpv6)
+fun DomainDetail.mismatchV6(myIpv6: String): Boolean {
+    val own = ownRecords(RecordType.AAAA)
+    return myIpv6 != NO_IPV6 && ignore != IgnoreFamily.IPV6 && ipv6Prefix.isNullOrBlank() &&
+            own.isNotEmpty() && own.none { it.content == myIpv6 }
+}
 
 val Domain.baseDomain: String
     get() {
@@ -69,7 +74,11 @@ fun knownIp(ip: String?): String? =
 // Domain-Art (Filter-Chips der Domainliste)
 // ---------------------------------------------------------------------------------------------
 
-enum class DomainKindFilter(val label: String) { ALL("All"), DYNDNS("DynDNS"), OWN("Own") }
+enum class DomainKindFilter(@StringRes private val labelRes: Int) {
+    ALL(R.string.app_kind_all), DYNDNS(R.string.app_tab_domains), OWN(R.string.app_kind_own);
+
+    val label: String get() = AppStrings.get(labelRes)
+}
 
 // Art der Domain; fehlt sie in der Antwort, wird sie aus der Zone abgeleitet (IPv64-Zone = DynDNS)
 val Domain.effectiveKind: DomainKind
@@ -83,16 +92,16 @@ fun Domain.matches(filter: DomainKindFilter): Boolean = when (filter) {
 
 val DomainKind?.label: String
     get() = when (this) {
-        DomainKind.DYNDNS -> "DynDNS"
-        DomainKind.OWN -> "Own domain"
+        DomainKind.DYNDNS -> AppStrings.get(R.string.app_tab_domains)
+        DomainKind.OWN -> AppStrings.get(R.string.app_kind_own_domain)
         null -> "–"
     }
 
 val IgnoreFamily?.label: String
     get() = when (this) {
-        IgnoreFamily.IPV4 -> "Ignore IPv4"
-        IgnoreFamily.IPV6 -> "Ignore IPv6"
-        IgnoreFamily.NONE, null -> "None"
+        IgnoreFamily.IPV4 -> AppStrings.get(R.string.app_ignore_v4)
+        IgnoreFamily.IPV6 -> AppStrings.get(R.string.app_ignore_v6)
+        IgnoreFamily.NONE, null -> AppStrings.get(R.string.app_none_cap)
     }
 
 // Update-URL für Router/Skripte (enthält das geheime Update-Token: nur sensibel kopieren, nie loggen)
@@ -113,23 +122,23 @@ val Record.isLocked: Boolean
 
 val RecordState.label: String
     get() = when (this) {
-        RecordState.ACTIVE -> "Active"
-        RecordState.INACTIVE -> "Inactive"
-        RecordState.CDN_RECORD -> "CDN"
-        RecordState.CDN_PROXIED -> "CDN proxied"
-        RecordState.CDN_PARTIAL -> "CDN partial"
-        RecordState.FAILOVER_RECORD -> "Failover"
-        RecordState.FAILOVER_REPLACED -> "Replaced by failover"
+        RecordState.ACTIVE -> AppStrings.get(R.string.app_active)
+        RecordState.INACTIVE -> AppStrings.get(R.string.app_rs_inactive)
+        RecordState.CDN_RECORD -> AppStrings.get(R.string.app_feature_cdn)
+        RecordState.CDN_PROXIED -> AppStrings.get(R.string.app_rs_cdn_proxied)
+        RecordState.CDN_PARTIAL -> AppStrings.get(R.string.app_rs_cdn_partial)
+        RecordState.FAILOVER_RECORD -> AppStrings.get(R.string.app_acc_group_failover)
+        RecordState.FAILOVER_REPLACED -> AppStrings.get(R.string.app_rs_replaced)
     }
 
 // Hinweistext für gesperrte Records
 val Record.lockReason: String?
     get() = when (state) {
         RecordState.CDN_RECORD, RecordState.CDN_PROXIED, RecordState.CDN_PARTIAL ->
-            "Managed by the CDN. Change it in the CDN settings."
+            AppStrings.get(R.string.app_lock_cdn)
 
         RecordState.FAILOVER_RECORD, RecordState.FAILOVER_REPLACED ->
-            "Managed by DNS failover. Change it in the failover policy."
+            AppStrings.get(R.string.app_lock_failover)
 
         else -> null
     }
@@ -144,14 +153,14 @@ val Record.prefixLabel: String
 
 val DynDnsOutcome?.label: String
     get() = when (this) {
-        DynDnsOutcome.CREATED -> "created"
-        DynDnsOutcome.UPDATED -> "updated"
-        DynDnsOutcome.UNCHANGED -> "unchanged"
-        DynDnsOutcome.IGNORED -> "ignored (domain setting)"
-        DynDnsOutcome.INVALID_IP -> "invalid IP"
-        DynDnsOutcome.CNAME_CONFLICT -> "CNAME conflict"
-        DynDnsOutcome.CDN_MANAGED -> "managed by the CDN"
-        null -> "unknown"
+        DynDnsOutcome.CREATED -> AppStrings.get(R.string.app_dd_created)
+        DynDnsOutcome.UPDATED -> AppStrings.get(R.string.app_dd_updated)
+        DynDnsOutcome.UNCHANGED -> AppStrings.get(R.string.app_dd_unchanged)
+        DynDnsOutcome.IGNORED -> AppStrings.get(R.string.app_dd_ignored)
+        DynDnsOutcome.INVALID_IP -> AppStrings.get(R.string.app_dd_invalid_ip)
+        DynDnsOutcome.CNAME_CONFLICT -> AppStrings.get(R.string.app_dd_cname)
+        DynDnsOutcome.CDN_MANAGED -> AppStrings.get(R.string.app_dd_cdn)
+        null -> AppStrings.get(R.string.app_dd_unknown)
     }
 
 val DynDnsOutcome?.isFailure: Boolean

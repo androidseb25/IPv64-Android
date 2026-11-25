@@ -1,5 +1,6 @@
 package de.rpicloud.ipv64net.main.views.security
 
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -152,22 +153,26 @@ fun String.countryFlag(): String {
     return cc.map { String(Character.toChars(0x1F1E6 + (it - 'A'))) }.joinToString("")
 }
 
-/** "2026-10-20" → "20.10." (für Diagrammbeschriftungen). */
+/** "2026-10-20" → kurzes Datum in der Gerätesprache, z. B. "20.10." bzw. "10/20" (für Diagrammbeschriftungen). */
 fun shortDay(day: String?): String {
-    val parts = day?.split('-') ?: return ""
-    return if (parts.size == 3) "${parts[2]}.${parts[1]}." else day
+    val date = runCatching { java.time.LocalDate.parse(day) }.getOrNull() ?: return day.orEmpty()
+    val locale = java.util.Locale.getDefault()
+    return date.format(java.time.format.DateTimeFormatter.ofPattern(android.text.format.DateFormat.getBestDateTimePattern(locale, "Md"), locale))
 }
 
 /** "ssh:bruteforce" bleibt lesbar; Unterstriche in Schlüsseln werden zu Leerzeichen. */
 fun prettyKey(key: String): String = key.replace('_', ' ')
 
-fun ThreatIpStatus?.label(listed: Boolean?): String = when (this) {
-    ThreatIpStatus.LISTED -> "Listed"
-    ThreatIpStatus.NOT_LISTED -> "Not listed"
-    ThreatIpStatus.RELEASED -> "Released"
-    ThreatIpStatus.ALLOWLISTED -> "Allowlisted"
-    null -> if (listed == true) "Listed" else "Not listed"
-}
+@Composable
+fun ThreatIpStatus?.label(listed: Boolean?): String = stringResource(
+    when (this) {
+        ThreatIpStatus.LISTED -> R.string.mon_s_listed
+        ThreatIpStatus.NOT_LISTED -> R.string.mon_s_not_listed
+        ThreatIpStatus.RELEASED -> R.string.mon_s_released
+        ThreatIpStatus.ALLOWLISTED -> R.string.mon_s_allowlisted
+        null -> if (listed == true) R.string.mon_s_listed else R.string.mon_s_not_listed
+    }
+)
 
 @Composable
 fun ThreatIpStatus?.color(listed: Boolean?): Color = when (this) {
@@ -178,13 +183,16 @@ fun ThreatIpStatus?.color(listed: Boolean?): Color = when (this) {
     null -> if (listed == true) colorResource(R.color.ipv64_red) else colorResource(R.color.ipv64_green)
 }
 
-fun ThreatReleaseStatus.label(): String = when (this) {
-    ThreatReleaseStatus.NONE -> "No release"
-    ThreatReleaseStatus.IN_REVIEW -> "In review"
-    ThreatReleaseStatus.RELEASED -> "Released"
-    ThreatReleaseStatus.ALLOWLISTED -> "Allowlisted"
-    ThreatReleaseStatus.REJECTED -> "Rejected"
-}
+@Composable
+fun ThreatReleaseStatus.label(): String = stringResource(
+    when (this) {
+        ThreatReleaseStatus.NONE -> R.string.mon_s_no_release
+        ThreatReleaseStatus.IN_REVIEW -> R.string.mon_s_in_review
+        ThreatReleaseStatus.RELEASED -> R.string.mon_s_released
+        ThreatReleaseStatus.ALLOWLISTED -> R.string.mon_s_allowlisted
+        ThreatReleaseStatus.REJECTED -> R.string.mon_s_rejected
+    }
+)
 
 // =============================================================================================
 // Bausteine
@@ -243,7 +251,9 @@ fun SimpleBarChart(
     val small = MaterialTheme.typography.labelSmall
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     val strong = MaterialTheme.colorScheme.onSurface
-    val summary = "Bar chart with ${values.size} values, maximum ${max.formatCount()}"
+    val summary = stringResource(R.string.mon_s_bar_summary, values.size, max.formatCount())
+    val tapText = stringResource(R.string.mon_s_tap)
+    val maxText = stringResource(R.string.mon_s_max, max.formatCount())
 
     Column(
         modifier = modifier.fillMaxWidth().semantics { contentDescription = summary },
@@ -253,7 +263,7 @@ fun SimpleBarChart(
         val sel = selected?.takeIf { it in values.indices }
         Text(
             text = if (sel == null) {
-                buildAnnotatedString { append("Tap a bar for details") }
+                buildAnnotatedString { append(tapText) }
             } else {
                 buildAnnotatedString {
                     val date = labels?.getOrNull(sel)
@@ -322,7 +332,7 @@ fun SimpleBarChart(
         }
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text(firstLabel.orEmpty(), style = small, color = muted)
-            Text("max ${max.formatCount()}", style = small, color = muted)
+            Text(maxText, style = small, color = muted)
             Text(lastLabel.orEmpty(), style = small, color = muted)
         }
     }
@@ -351,11 +361,13 @@ fun StackedBarChart(
     val small = MaterialTheme.typography.labelSmall
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     val strong = MaterialTheme.colorScheme.onSurface
-    val summary = "Stacked bar chart with $n bars, maximum ${max.formatCount()}"
+    val summary = stringResource(R.string.mon_s_stacked_summary, n, max.formatCount())
+    val tapText = stringResource(R.string.mon_s_tap)
+    val maxText = stringResource(R.string.mon_s_max, max.formatCount())
     Column(modifier = modifier.fillMaxWidth().semantics { contentDescription = summary }, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         val sel = selected?.takeIf { it in 0 until n }
         Text(
-            text = if (sel == null) buildAnnotatedString { append("Tap a bar for details") } else buildAnnotatedString {
+            text = if (sel == null) buildAnnotatedString { append(tapText) } else buildAnnotatedString {
                 append("${tooltips.getOrElse(sel) { "" }}  ")
                 withStyle(SpanStyle(color = strong, fontWeight = FontWeight.SemiBold)) { append("$bottomName: ${bottom[sel].formatCount()}") }
                 append("  ")
@@ -424,7 +436,7 @@ fun StackedBarChart(
                 }
             }
             Spacer(Modifier.weight(1f))
-            Text("max ${max.formatCount()}", style = small, color = muted)
+            Text(maxText, style = small, color = muted)
         }
     }
 }
@@ -448,7 +460,7 @@ fun RankingCard(
     ListGroup(title, modifier) {
         if (rows.isEmpty()) {
             Text(
-                "No data",
+                stringResource(R.string.mon_s_no_data),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(16.dp)

@@ -1,5 +1,6 @@
 package de.rpicloud.ipv64net.main.views.network
 
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -59,12 +60,12 @@ import kotlinx.coroutines.launch
 @Composable
 fun Dns64Row(client: Dns64Client, onClick: (Dns64Client) -> Unit) {
     val filter = if (client.blockingEnabled == true) {
-        if (client.blocklists.isEmpty()) "Filtering on" else "Filtering: " + client.blocklists.joinToString(", ") { it.value }
-    } else "Filtering off"
+        if (client.blocklists.isEmpty()) stringResource(R.string.net_dns64_filtering_on) else stringResource(R.string.net_dns64_filtering_list, client.blocklists.joinToString(", ") { it.value })
+    } else stringResource(R.string.net_dns64_filtering_off)
     val total = client.queriesTotal
     ListRow(
         title = client.displayName(),
-        subtitle = if (total != null) "$filter\n$total queries · ${client.queriesBlocked ?: 0} blocked" else filter,
+        subtitle = if (total != null) stringResource(R.string.net_dns64_row_queries, filter, total, client.queriesBlocked ?: 0) else filter,
         trailing = { StatusChip(client.state.dns64Label(), client.state.dns64Color()) },
         onClick = { onClick(client) }
     )
@@ -83,24 +84,24 @@ fun LazyListScope.dns64HeaderItem(client: Dns64Client) {
             ListGroup {
                 ListRow(
                     title = client.displayName(),
-                    subtitle = if (client.blockingEnabled == true) "Filtering on" else "Filtering off",
+                    subtitle = if (client.blockingEnabled == true) stringResource(R.string.net_dns64_filtering_on) else stringResource(R.string.net_dns64_filtering_off),
                     trailing = { StatusChip(client.state.dns64Label(), client.state.dns64Color()) }
                 )
                 if (client.isApplying()) {
                     LinearProgressIndicator(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp))
-                    GroupText("Changes are being applied. This usually takes a few seconds.")
+                    GroupText(stringResource(R.string.net_dns64_applying_info))
                 }
             }
             InfoGroup(
-                title = "Details",
+                title = stringResource(R.string.net_details),
                 rows = listOfNotNull(
-                    InfoItem("Client ID", client.clientId, copyable = true, monospace = true),
-                    InfoItem("Queries", total?.toString()),
+                    InfoItem(stringResource(R.string.net_dns64_client_id), client.clientId, copyable = true, monospace = true),
+                    InfoItem(stringResource(R.string.net_dns64_queries), total?.toString()),
                     blocked?.let {
                         val share = if (total != null && total > 0) " (${it * 100 / total} %)" else ""
-                        InfoItem("Blocked queries", "$it$share")
+                        InfoItem(stringResource(R.string.net_dns64_blocked_queries), "$it$share")
                     },
-                    InfoItem("Created", client.createdAt?.formatGermanTime())
+                    InfoItem(stringResource(R.string.net_created), client.createdAt?.formatGermanTime())
                 )
             )
         }
@@ -109,12 +110,12 @@ fun LazyListScope.dns64HeaderItem(client: Dns64Client) {
 
 // Resolver-Endpunkte; [onUsePrivateDns] bekommt den gewählten Server (kopiert DoT-Host und öffnet Einstellungen)
 fun LazyListScope.dns64ResolverItems(client: Dns64Client, onUsePrivateDns: (Dns64Server) -> Unit) {
-    item(key = "resolver_header") { SectionHeader("Resolver endpoints", Modifier.padding(start = 4.dp)) }
+    item(key = "resolver_header") { SectionHeader(stringResource(R.string.net_dns64_resolver_endpoints), Modifier.padding(start = 4.dp)) }
     if (client.servers.isEmpty()) {
         item(key = "resolver_empty") {
             EmptyState(
-                if (client.isApplying()) "The resolver addresses appear as soon as the client is ready."
-                else "No resolver servers available."
+                if (client.isApplying()) stringResource(R.string.net_dns64_resolver_soon)
+                else stringResource(R.string.net_dns64_no_servers)
             )
         }
         return
@@ -122,10 +123,9 @@ fun LazyListScope.dns64ResolverItems(client: Dns64Client, onUsePrivateDns: (Dns6
     if (client.servers.any { !it.dot.isNullOrBlank() }) {
         item(key = "resolver_hint") {
             Column(modifier = Modifier.padding(horizontal = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("Use as Android Private DNS", style = MaterialTheme.typography.titleSmall)
+                Text(stringResource(R.string.net_dns64_use_private), style = MaterialTheme.typography.titleSmall)
                 Text(
-                    "Copy the DNS over TLS host below, open Settings > Network & internet > Private DNS, " +
-                            "choose \"Private DNS provider hostname\" and paste it. Needs Android 9 or newer.",
+                    stringResource(R.string.net_dns64_private_hint),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -143,22 +143,22 @@ private fun ServerCard(server: Dns64Server, index: Int, onUsePrivateDns: (Dns64S
     val s = server.stamps
     val hasStamps = s != null && (!s.doh.isNullOrBlank() || !s.dot.isNullOrBlank() || !s.doq.isNullOrBlank())
     val facts = listOfNotNull(
-        server.dot?.takeIf { it.isNotBlank() }?.let { InfoItem("DNS over TLS (Private DNS host)", it, copyable = true, monospace = true) },
-        server.doh?.takeIf { it.isNotBlank() }?.let { InfoItem("DNS over HTTPS", it, copyable = true, monospace = true) },
-        server.doq?.takeIf { it.isNotBlank() }?.let { InfoItem("DNS over QUIC", it, copyable = true, monospace = true) },
-        server.ipv6?.takeIf { it.isNotBlank() }?.let { InfoItem("Personal IPv6", it, copyable = true, monospace = true) },
-        server.ipv4Shared?.takeIf { it.isNotBlank() }?.let { InfoItem("Shared IPv4 (needs source address)", it, copyable = true, monospace = true) },
-        server.ipv6Shared?.takeIf { it.isNotBlank() }?.let { InfoItem("Shared IPv6 (needs source address)", it, copyable = true, monospace = true) }
+        server.dot?.takeIf { it.isNotBlank() }?.let { InfoItem(stringResource(R.string.net_dns64_dot_host), it, copyable = true, monospace = true) },
+        server.doh?.takeIf { it.isNotBlank() }?.let { InfoItem(stringResource(R.string.net_dns64_doh), it, copyable = true, monospace = true) },
+        server.doq?.takeIf { it.isNotBlank() }?.let { InfoItem(stringResource(R.string.net_dns64_doq), it, copyable = true, monospace = true) },
+        server.ipv6?.takeIf { it.isNotBlank() }?.let { InfoItem(stringResource(R.string.net_dns64_personal_ipv6), it, copyable = true, monospace = true) },
+        server.ipv4Shared?.takeIf { it.isNotBlank() }?.let { InfoItem(stringResource(R.string.net_dns64_shared_ipv4), it, copyable = true, monospace = true) },
+        server.ipv6Shared?.takeIf { it.isNotBlank() }?.let { InfoItem(stringResource(R.string.net_dns64_shared_ipv6), it, copyable = true, monospace = true) }
     ) + if (hasStamps && stamps) listOfNotNull(
-        s?.doh?.takeIf { it.isNotBlank() }?.let { InfoItem("DoH stamp", it, copyable = true, monospace = true) },
-        s?.dot?.takeIf { it.isNotBlank() }?.let { InfoItem("DoT stamp", it, copyable = true, monospace = true) },
-        s?.doq?.takeIf { it.isNotBlank() }?.let { InfoItem("DoQ stamp", it, copyable = true, monospace = true) }
+        s?.doh?.takeIf { it.isNotBlank() }?.let { InfoItem(stringResource(R.string.net_dns64_doh_stamp), it, copyable = true, monospace = true) },
+        s?.dot?.takeIf { it.isNotBlank() }?.let { InfoItem(stringResource(R.string.net_dns64_dot_stamp), it, copyable = true, monospace = true) },
+        s?.doq?.takeIf { it.isNotBlank() }?.let { InfoItem(stringResource(R.string.net_dns64_doq_stamp), it, copyable = true, monospace = true) }
     ) else emptyList()
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         InfoGroup(title = server.displayName(index), rows = facts)
         if (!server.dot.isNullOrBlank()) {
             FilledTonalButton(onClick = { onUsePrivateDns(server) }, modifier = Modifier.fillMaxWidth()) {
-                Text("Use as Android Private DNS")
+                Text(stringResource(R.string.net_dns64_use_private))
             }
         }
         if (hasStamps) {
@@ -167,7 +167,7 @@ private fun ServerCard(server: Dns64Server, index: Int, onUsePrivateDns: (Dns64S
                     painter = painterResource(if (stamps) R.drawable.expand_less_24px else R.drawable.expand_more_24px),
                     contentDescription = null
                 )
-                Text(if (stamps) "Hide DNS stamps" else "Show DNS stamps", modifier = Modifier.padding(start = 4.dp))
+                Text(if (stamps) stringResource(R.string.net_dns64_hide_stamps) else stringResource(R.string.net_dns64_show_stamps), modifier = Modifier.padding(start = 4.dp))
             }
         }
     }
@@ -182,12 +182,12 @@ fun LazyListScope.dns64FilteringItems(
     onBlocklist: (Dns64Blocklist, Boolean) -> Unit
 ) {
     item(key = "filter_card") {
-        ListGroup(title = "Filtering") {
+        ListGroup(title = stringResource(R.string.net_dns64_filtering)) {
             SwitchRow(
-                label = "Filtering",
+                label = stringResource(R.string.net_dns64_filtering),
                 checked = client.blockingEnabled == true,
                 onChange = onBlocking,
-                supporting = "Blocks domains from the selected blocklists.",
+                supporting = stringResource(R.string.net_dns64_filtering_desc),
                 enabled = enabled
             )
             Dns64Blocklist.entries.forEach { list ->
@@ -198,8 +198,8 @@ fun LazyListScope.dns64FilteringItems(
                     checked = list in client.blocklists,
                     onChange = { onBlocklist(list, it) },
                     supporting = list.dns64Description() + when {
-                        notInPlan -> " Not in your plan."
-                        list.isPaidOnly() -> " Not available on the free plan."
+                        notInPlan -> stringResource(R.string.net_dns64_bl_not_plan_suffix)
+                        list.isPaidOnly() -> stringResource(R.string.net_dns64_bl_paid_suffix)
                         else -> ""
                     },
                     enabled = enabled && !notInPlan
@@ -230,9 +230,9 @@ fun LazyListScope.dns64RuleItems(
     onAdd: () -> Unit,
     onDelete: (Dns64Rule) -> Unit
 ) {
-    item(key = "rules_header") { Dns64SectionRow("Rules", "Add rule", enabled, onAdd) }
+    item(key = "rules_header") { Dns64SectionRow(stringResource(R.string.net_dns64_rules), stringResource(R.string.net_dns64_add_rule), enabled, onAdd) }
     if (client.rules.isEmpty()) {
-        item(key = "rules_empty") { EmptyState("No rules. Allow or block single domains.") }
+        item(key = "rules_empty") { EmptyState(stringResource(R.string.net_dns64_no_rules)) }
         return
     }
     item(key = "rules_list") {
@@ -240,16 +240,16 @@ fun LazyListScope.dns64RuleItems(
             client.rules.forEachIndexed { index, rule ->
                 if (index > 0) GroupDivider()
                 ListRow(
-                    title = rule.domain.orEmpty().ifBlank { "Unknown domain" },
+                    title = rule.domain.orEmpty().ifBlank { stringResource(R.string.net_dns64_unknown_domain) },
                     showChevron = false,
                     trailing = {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             StatusChip(rule.action.dns64ActionLabel(), rule.action.dns64ActionColor())
                             if (rule.state == de.sr.ipv64.model.Dns64State.APPLYING) {
-                                StatusChip("Applying", rule.state.dns64Color())
+                                StatusChip(stringResource(R.string.net_dns64_state_applying), rule.state.dns64Color())
                             }
                             IconButton(onClick = { onDelete(rule) }, enabled = enabled && rule.id != null) {
-                                Icon(painter = painterResource(R.drawable.delete_24px), contentDescription = "Delete rule")
+                                Icon(painter = painterResource(R.drawable.delete_24px), contentDescription = stringResource(R.string.net_dns64_del_rule_cd))
                             }
                         }
                     }
@@ -270,11 +270,10 @@ fun LazyListScope.dns64SourceItems(
     val ips = client.sources.ofKind(Dns64SourceKind.IP)
     val records = client.sources.ofKind(Dns64SourceKind.RECORD)
 
-    item(key = "sources_header") { SectionHeader("Source addresses", Modifier.padding(start = 4.dp)) }
+    item(key = "sources_header") { SectionHeader(stringResource(R.string.net_dns64_sources), Modifier.padding(start = 4.dp)) }
     item(key = "sources_hint") {
         Text(
-            "Source addresses let the shared resolver IPs recognize your queries and assign them to this client. " +
-                    "Not needed for DNS over TLS/HTTPS/QUIC with your personal address.",
+            stringResource(R.string.net_dns64_sources_hint),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(horizontal = 4.dp)
@@ -283,20 +282,20 @@ fun LazyListScope.dns64SourceItems(
 
     item(key = "sources_ip_header") {
         Dns64SectionRow(
-            "Fixed IPs (${ips.size}/$DNS64_MAX_SOURCES_PER_KIND)", "Add IP",
+            stringResource(R.string.net_dns64_fixed_ips, ips.size, DNS64_MAX_SOURCES_PER_KIND), stringResource(R.string.net_dns64_add_ip),
             enabled && ips.size < DNS64_MAX_SOURCES_PER_KIND, onAddIp
         )
     }
-    if (ips.isEmpty()) item(key = "sources_ip_empty") { EmptyState("No fixed IP addresses.") }
+    if (ips.isEmpty()) item(key = "sources_ip_empty") { EmptyState(stringResource(R.string.net_dns64_no_ips)) }
     else item(key = "sources_ip_list") { Dns64SourceGroup(ips, enabled, onDelete) }
 
     item(key = "sources_record_header") {
         Dns64SectionRow(
-            "DynDNS records (${records.size}/$DNS64_MAX_SOURCES_PER_KIND)", "Add record",
+            stringResource(R.string.net_dns64_dyn_records, records.size, DNS64_MAX_SOURCES_PER_KIND), stringResource(R.string.net_dns64_add_record),
             enabled && records.size < DNS64_MAX_SOURCES_PER_KIND, onAddRecord
         )
     }
-    if (records.isEmpty()) item(key = "sources_record_empty") { EmptyState("No DynDNS records.") }
+    if (records.isEmpty()) item(key = "sources_record_empty") { EmptyState(stringResource(R.string.net_dns64_no_records)) }
     else item(key = "sources_record_list") { Dns64SourceGroup(records, enabled, onDelete) }
 }
 
@@ -311,7 +310,7 @@ private fun Dns64SourceGroup(sources: List<Dns64Source>, enabled: Boolean, onDel
                 showChevron = false,
                 trailing = {
                     IconButton(onClick = { onDelete(source) }, enabled = enabled && source.id != null) {
-                        Icon(painter = painterResource(R.drawable.delete_24px), contentDescription = "Delete source")
+                        Icon(painter = painterResource(R.drawable.delete_24px), contentDescription = stringResource(R.string.net_dns64_del_src_cd))
                     }
                 }
             )
@@ -351,16 +350,16 @@ fun Dns64NameDialog(
         title = { Text(title) },
         text = {
             FormTextField(
-                label = if (required) "Name" else "Name (optional)",
+                label = if (required) stringResource(R.string.net_name) else stringResource(R.string.net_name_optional),
                 value = name,
                 onValue = { name = it },
-                placeholder = "e.g. Family"
+                placeholder = stringResource(R.string.net_dns64_name_example)
             )
         },
         confirmButton = {
             TextButton(onClick = { onConfirm(trimmed) }, enabled = !required || trimmed.isNotEmpty()) { Text(confirmLabel) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.net_cancel)) } }
     )
 }
 
@@ -376,17 +375,17 @@ fun Dns64RuleDialog(
     val normalized = normalizeDns64Domain(domain)
     val duplicate = normalized != null && normalized in existingDomains
     val error = when {
-        domain.isNotBlank() && normalized == null -> "Enter a valid domain, e.g. example.com"
-        duplicate -> "A rule for this domain already exists."
+        domain.isNotBlank() && normalized == null -> stringResource(R.string.net_dns64_domain_err)
+        duplicate -> stringResource(R.string.net_dns64_rule_dup)
         else -> null
     }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Add rule") },
+        title = { Text(stringResource(R.string.net_dns64_add_rule_title)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 FormTextField(
-                    label = "Domain",
+                    label = stringResource(R.string.net_domain),
                     value = domain,
                     onValue = { domain = it },
                     placeholder = "example.com",
@@ -407,9 +406,9 @@ fun Dns64RuleDialog(
             TextButton(
                 onClick = { normalized?.let { onConfirm(it, action) } },
                 enabled = normalized != null && !duplicate
-            ) { Text("Add") }
+            ) { Text(stringResource(R.string.net_add)) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.net_cancel)) } }
     )
 }
 
@@ -428,9 +427,9 @@ fun Dns64IpDialog(
     val valid = isIpLiteral(trimmed)
     val duplicate = valid && trimmed in existingIps
     val error = when {
-        trimmed.isNotEmpty() && !valid -> "Enter a valid IPv4 or IPv6 address."
-        duplicate -> "This address is already a source."
-        lookupFailed -> "Could not determine your IP address."
+        trimmed.isNotEmpty() && !valid -> stringResource(R.string.net_addr_invalid)
+        duplicate -> stringResource(R.string.net_dns64_src_dup)
+        lookupFailed -> stringResource(R.string.net_dns64_ip_lookup_failed)
         else -> null
     }
 
@@ -450,26 +449,26 @@ fun Dns64IpDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Add IP address") },
+        title = { Text(stringResource(R.string.net_dns64_add_ip_title)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 FormTextField(
-                    label = "IP address",
+                    label = stringResource(R.string.net_ip_address),
                     value = ip,
                     onValue = { ip = it; lookupFailed = false },
                     placeholder = "203.0.113.10",
                     supporting = error
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = { fill(IpFamily.IPV4) }, enabled = !loading) { Text("My IPv4") }
-                    OutlinedButton(onClick = { fill(IpFamily.IPV6) }, enabled = !loading) { Text("My IPv6") }
+                    OutlinedButton(onClick = { fill(IpFamily.IPV4) }, enabled = !loading) { Text(stringResource(R.string.net_dns64_my_ipv4)) }
+                    OutlinedButton(onClick = { fill(IpFamily.IPV6) }, enabled = !loading) { Text(stringResource(R.string.net_dns64_my_ipv6)) }
                 }
                 if (loading) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
             }
         },
         confirmButton = {
-            TextButton(onClick = { onConfirm(trimmed) }, enabled = valid && !duplicate && !loading) { Text("Add") }
+            TextButton(onClick = { onConfirm(trimmed) }, enabled = valid && !duplicate && !loading) { Text(stringResource(R.string.net_add)) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.net_cancel)) } }
     )
 }

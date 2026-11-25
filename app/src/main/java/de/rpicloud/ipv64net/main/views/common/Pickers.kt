@@ -1,5 +1,7 @@
 package de.rpicloud.ipv64net.main.views.common
 
+import android.content.Context
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -69,18 +71,20 @@ import kotlinx.coroutines.launch
 // =============================================================================================
 
 /** Anzeige für einen Token ohne passenden Check (z. B. klassischer Healthcheck oder fremder Token). */
-fun unknownCheckLabel(token: String): String = "Unknown check …" + token.takeLast(4)
+fun unknownCheckLabel(ctx: Context, token: String): String = ctx.getString(R.string.mon_c_unknown_check, token.takeLast(4))
 
 /** Name des Checks zu [token] aus dieser Liste, sonst [unknownCheckLabel]. */
-fun List<Hc2Check>.labelForToken(token: String): String =
-    firstOrNull { it.token == token }?.name?.takeIf { it.isNotBlank() } ?: unknownCheckLabel(token)
+// ctx = null: englischer Notbehelf für Aufrufer ohne Context
+fun List<Hc2Check>.labelForToken(token: String, ctx: Context? = null): String =
+    firstOrNull { it.token == token }?.name?.takeIf { it.isNotBlank() }
+        ?: ctx?.let { unknownCheckLabel(it, token) } ?: ("Unknown check …" + token.takeLast(4))
 
 /** Anzeigename eines Records: FQDN, sonst prefix.domain bzw. domain. */
-fun Record.displayName(domain: String? = this.domain): String =
+fun Record.displayName(domain: String? = this.domain, ctx: Context? = null): String =
     fqdn?.takeIf { it.isNotBlank() }
         ?: listOfNotNull(prefix?.takeIf { it.isNotBlank() && it != "@" }, domain?.takeIf { it.isNotBlank() })
             .joinToString(".")
-            .ifEmpty { "Record #${id ?: "?"}" }
+            .ifEmpty { ctx?.getString(R.string.mon_c_record_n, id?.toString() ?: "?") ?: "Record #${id ?: "?"}" }
 
 // =============================================================================================
 // Healthcheck-Auswahl (hc2)
@@ -101,7 +105,7 @@ fun Hc2CheckPickerDialog(
     initial: List<String>,
     multi: Boolean,
     allowManualToken: Boolean = true,
-    title: String = if (multi) "Select healthchecks" else "Select healthcheck",
+    title: String = stringResource(if (multi) R.string.mon_c_sel_hcs else R.string.mon_c_sel_hc),
     onConfirm: (List<String>) -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -156,7 +160,7 @@ fun Hc2CheckPickerDialog(
     ActionSheet(
         title = title,
         onDismiss = onDismiss,
-        confirmLabel = "OK",
+        confirmLabel = stringResource(R.string.mon_ok),
         onConfirm = {
             val ordered = initial.filter { it in selected } + selected.filter { it !in initial }
             onConfirm(ordered.distinct())
@@ -166,7 +170,7 @@ fun Hc2CheckPickerDialog(
             value = query,
             onValueChange = { query = it },
             singleLine = true,
-            label = { Text("Search") },
+            label = { Text(stringResource(R.string.mon_c_search)) },
             leadingIcon = { Icon(painterResource(R.drawable.search_24px), null) },
             modifier = Modifier.fillMaxWidth()
         )
@@ -179,8 +183,8 @@ fun Hc2CheckPickerDialog(
                         PickerRow(
                             selected = token in selected,
                             multi = multi,
-                            title = unknownCheckLabel(token),
-                            subtitle = "Not found in your healthchecks",
+                            title = unknownCheckLabel(ctx, token),
+                            subtitle = stringResource(R.string.mon_c_not_found),
                             onClick = { toggle(token) }
                         )
                     }
@@ -189,7 +193,7 @@ fun Hc2CheckPickerDialog(
                         PickerRow(
                             selected = token in selected,
                             multi = multi,
-                            title = healthcheckDisplayName(c.name, c.target) ?: unknownCheckLabel(token),
+                            title = healthcheckDisplayName(c.name, c.target) ?: unknownCheckLabel(ctx, token),
                             subtitle = listOfNotNull(c.type.label, c.target?.takeIf { it.isNotBlank() })
                                 .joinToString(" · "),
                             trailing = { Hc2StateBadge(Hc2StateUi.from(c.state?.state, c.paused)) },
@@ -199,7 +203,7 @@ fun Hc2CheckPickerDialog(
                     if (checks != null && visible.isEmpty() && extraTokens.isEmpty()) {
                         item {
                             Text(
-                                if (known.isEmpty()) "No healthchecks yet." else "No healthchecks match.",
+                                stringResource(if (known.isEmpty()) R.string.mon_c_no_hcs else R.string.mon_c_no_match),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.padding(8.dp)
@@ -216,7 +220,7 @@ fun Hc2CheckPickerDialog(
                     value = manual,
                     onValueChange = { manual = it.trim() },
                     singleLine = true,
-                    label = { Text("Enter token manually") },
+                    label = { Text(stringResource(R.string.mon_c_manual)) },
                     textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
                     modifier = Modifier.weight(1f)
                 )
@@ -234,7 +238,7 @@ fun Hc2CheckPickerDialog(
                         manual = ""
                     }
                 ) {
-                    Icon(painterResource(R.drawable.add_24px), contentDescription = "Add token")
+                    Icon(painterResource(R.drawable.add_24px), contentDescription = stringResource(R.string.mon_c_add_token))
                 }
             }
         }
@@ -255,7 +259,7 @@ fun Hc2CheckPickerDialog(
 fun DomainPickerDialog(
     exclude: Set<String> = emptySet(),
     kind: DomainKind? = null,
-    title: String = "Select domain",
+    title: String = stringResource(R.string.mon_c_sel_domain),
     onPick: (String) -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -299,7 +303,7 @@ fun DomainPickerDialog(
                 value = query,
                 onValueChange = { query = it },
                 singleLine = true,
-                label = { Text("Search") },
+                label = { Text(stringResource(R.string.mon_c_search)) },
                 leadingIcon = { Icon(painterResource(R.drawable.search_24px), null) },
                 modifier = Modifier.fillMaxWidth()
             )
@@ -308,7 +312,7 @@ fun DomainPickerDialog(
                     loading && domains == null -> PickerLoading()
                     error != null && domains == null -> PickerError(error.orEmpty()) { load(true) }
                     visible.isEmpty() -> Text(
-                        if (domains.isNullOrEmpty()) "No domains yet." else "No domains available.",
+                        stringResource(if (domains.isNullOrEmpty()) R.string.mon_c_no_domains else R.string.mon_c_no_domains_av),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(8.dp)
@@ -318,7 +322,7 @@ fun DomainPickerDialog(
                         items(visible, key = { it.name.orEmpty() }) { d ->
                             PickerRow(
                                 title = d.name.orEmpty(),
-                                subtitle = if (d.effectiveKind == DomainKind.OWN) "Own domain" else "DynDNS",
+                                subtitle = if (d.effectiveKind == DomainKind.OWN) stringResource(R.string.mon_c_own) else "DynDNS",
                                 onClick = { onPick(d.name.orEmpty()) }
                             )
                         }
@@ -346,7 +350,7 @@ fun DomainPickerDialog(
 fun RecordPickerDialog(
     types: Set<RecordType> = setOf(RecordType.A, RecordType.AAAA),
     filter: (Record) -> Boolean = { true },
-    title: String = "Select record",
+    title: String = stringResource(R.string.mon_c_sel_record),
     onPick: (domain: String, record: Record) -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -409,14 +413,14 @@ fun RecordPickerDialog(
 
     val visible = records.orEmpty()
         .filter { r -> r.type in types && r.id != null && filter(r) }
-        .sortedBy { it.displayName(current).lowercase() }
+        .sortedBy { it.displayName(current, ctx).lowercase() }
     ActionSheet(title = current, onDismiss = onDismiss) {
         Box(modifier = Modifier.heightIn(min = 80.dp, max = 400.dp)) {
             when {
                 loading && records == null -> PickerLoading()
                 error != null && records == null -> PickerError(error.orEmpty()) { loadRecords(current) }
                 visible.isEmpty() -> Text(
-                    "No matching records (${types.joinToString("/") { it.value }}) in this domain.",
+                    stringResource(R.string.mon_c_no_records, types.joinToString("/") { it.value }),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(8.dp)
@@ -425,7 +429,7 @@ fun RecordPickerDialog(
                 else -> LazyColumn {
                     items(visible, key = { it.id ?: 0L }) { r ->
                         PickerRow(
-                            title = r.displayName(current),
+                            title = r.displayName(current, ctx),
                             subtitle = "${r.type?.value.orEmpty()} · ${r.content.orEmpty()}",
                             onClick = { onPick(current, r) }
                         )
@@ -433,7 +437,7 @@ fun RecordPickerDialog(
                 }
             }
         }
-        TextButton(onClick = { resetSelection() }, modifier = Modifier.fillMaxWidth()) { Text("Back") }
+        TextButton(onClick = { resetSelection() }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.mon_c_back_btn)) }
     }
 }
 
@@ -454,7 +458,7 @@ private fun PickerLoading() {
 private fun PickerError(text: String, onRetry: () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(8.dp)) {
         Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
-        OutlinedButton(onClick = onRetry) { Text("Retry") }
+        OutlinedButton(onClick = onRetry) { Text(stringResource(R.string.mon_retry)) }
     }
 }
 

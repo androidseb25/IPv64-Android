@@ -1,5 +1,6 @@
 package de.rpicloud.ipv64net.main.views.network
 
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.material3.FloatingActionButton
@@ -28,7 +29,6 @@ import de.rpicloud.ipv64net.helper.ipv64Retrying
 import de.rpicloud.ipv64net.helper.loadMe
 import de.rpicloud.ipv64net.helper.navigateWithArgs
 import de.rpicloud.ipv64net.helper.openUrl
-import de.rpicloud.ipv64net.main.views.common.EmptyState
 import de.rpicloud.ipv64net.main.views.common.GroupDivider
 import de.rpicloud.ipv64net.main.views.common.ListGroup
 import de.rpicloud.ipv64net.main.views.common.ListRow
@@ -64,7 +64,7 @@ fun CdnView(navController: NavHostController, mainPadding: PaddingValues) {
         req.notAvailable = null
         req.launch(
             scope,
-            spinner = if (pull || cloud != null) null else "Loading...",
+            spinner = if (pull || cloud != null) null else ctx.getString(R.string.net_loading),
             retry = { load(true) },
             planGate = true,
             onFinally = { refreshing = false }
@@ -100,7 +100,7 @@ fun CdnView(navController: NavHostController, mainPadding: PaddingValues) {
                 try { usage = loadMe(ctx, force).usage } catch (_: IPv64Exception) { }
             }
             if (availability is FeatureAvailability.NotInPlan && nodes.isEmpty() && domains.isNullOrEmpty() && cloud?.hosts.isNullOrEmpty()) {
-                req.notAvailable = "Your plan does not include CDN64."
+                req.notAvailable = ctx.getString(R.string.net_cdn_not_in_plan)
             }
         }
     }
@@ -119,7 +119,7 @@ fun CdnView(navController: NavHostController, mainPadding: PaddingValues) {
                         if (req.isBusy) return@FloatingActionButton
                         if (nodes.isNotEmpty()) {
                             // Hosts der Nodes, die noch nicht im CDN64 sind
-                            req.launch(scope, spinner = "Loading...", onError = { req.nodeError(it) }) {
+                            req.launch(scope, spinner = ctx.getString(R.string.net_loading), onError = { req.nodeError(it) }) {
                                 choices = nodes.flatMap { n ->
                                     // Ohne CDN-Status (online() fehlgeschlagen) alle Hosts anbieten; die Node lehnt Doppelte ab
                                     val used = n.status?.names?.mapNotNull { it.hostId }?.toSet().orEmpty()
@@ -135,7 +135,7 @@ fun CdnView(navController: NavHostController, mainPadding: PaddingValues) {
                             return@FloatingActionButton
                         }
                         if (!canCreate) {
-                            req.cdnLimitMessage(availability)
+                            req.cdnLimitMessage(ctx, availability)
                             return@FloatingActionButton
                         }
                         showPicker = true
@@ -145,7 +145,7 @@ fun CdnView(navController: NavHostController, mainPadding: PaddingValues) {
                     contentColor = if (canCreate) MaterialTheme.colorScheme.onPrimaryContainer
                     else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
                 ) {
-                    Icon(painter = painterResource(R.drawable.add_24px), contentDescription = "Add domain to CDN64")
+                    Icon(painter = painterResource(R.drawable.add_24px), contentDescription = stringResource(R.string.net_cdn_add_cd))
                 }
             }
         }
@@ -164,18 +164,18 @@ fun CdnView(navController: NavHostController, mainPadding: PaddingValues) {
                     item(key = "node_${n.id}") {
                         ListGroup(n.name) {
                             val st = n.status
-                            if (st == null) ListRow(title = n.error ?: "CDN64 status not available.", subtitleMaxLines = 3)
+                            if (st == null) ListRow(title = n.error ?: stringResource(R.string.net_cdn_no_status), subtitleMaxLines = 3)
                             else {
                                 val up = st.edges.count { it.connected == true }
                                 ListRow(
-                                    title = if (st.edges.isEmpty()) "No CDN64 servers" else "Servers: $up of ${st.edges.size} connected",
+                                    title = if (st.edges.isEmpty()) stringResource(R.string.net_cdn_no_servers) else stringResource(R.string.net_cdn_servers_connected, up, st.edges.size),
                                     subtitle = st.syncError
                                 )
                                 st.names.sortedBy { it.name.orEmpty().lowercase() }.forEach { name ->
                                     GroupDivider()
                                     ListRow(
                                         title = name.name.orEmpty().ifBlank { "–" },
-                                        subtitle = name.check?.takeIf { it.isNotBlank() }?.let { "Check: $it" },
+                                        subtitle = name.check?.takeIf { it.isNotBlank() }?.let { stringResource(R.string.net_cdn_check, it) },
                                         trailing = { StatusChip(cdnModeShort(name.mode), colorResource(R.color.ipv64_blue)) },
                                         // Ohne Host-ID (z. B. nur im Cloud-Konto) gibt es keinen Editor
                                         onClick = name.hostId?.let { hid ->
@@ -189,7 +189,7 @@ fun CdnView(navController: NavHostController, mainPadding: PaddingValues) {
                                 }
                                 if (st.names.isEmpty()) {
                                     GroupDivider()
-                                    ListRow(title = "No names in CDN64 yet. Tap + to add one.")
+                                    ListRow(title = stringResource(R.string.net_cdn_no_names))
                                 }
                             }
                         }
@@ -200,37 +200,32 @@ fun CdnView(navController: NavHostController, mainPadding: PaddingValues) {
                     item(key = "limit") {
                         ListGroup {
                             ListRow(
-                                title = "Plan limit reached (${limit.used} of ${limit.limit} domains)",
-                                subtitle = "Remove a domain from the CDN or upgrade your plan to add more.",
+                                title = stringResource(R.string.net_cdn_limit_title, limit.used, limit.limit),
+                                subtitle = stringResource(R.string.net_cdn_limit_sub),
                                 subtitleMaxLines = 3
                             )
                         }
                     }
                 }
                 val nodeNames = nodes.flatMap { it.status?.names.orEmpty() }.mapNotNull { it.name?.lowercase() }.toSet()
-                val hosts = cloud?.hosts.orEmpty().filterNot { it.fqdn.lowercase() in nodeNames }.sortedBy { it.fqdn.lowercase() }
-                if (hosts.isNotEmpty()) {
-                    item(key = "cloud_cdn") {
-                        ListGroup("Cloud domains") {
-                            hosts.forEachIndexed { index, host ->
-                                if (index > 0) GroupDivider()
-                                val status = if (host.paused) "Paused" else host.status?.replaceFirstChar { it.uppercase() }
-                                ListRow(
-                                    title = host.fqdn,
-                                    subtitle = status,
-                                    trailing = { StatusChip(cdnModeShort(host.mode), colorResource(R.color.ipv64_blue)) },
-                                    onClick = { openUrl(ctx, "https://ipv64.net/cdn64") }
-                                )
-                            }
+                cloud?.let { c ->
+                    item(key = "cloud_cdn") { CdnMode3Group(c.hosts, nodeNames) }
+                }
+                if (nodes.isEmpty() && cloud?.hosts.orEmpty().none { it.mode == null || it.mode == 3 }) {
+                    item(key = "no_proxy") {
+                        ListGroup {
+                            ListRow(
+                                title = stringResource(R.string.net_cdn_no_proxy_title),
+                                subtitle = stringResource(R.string.net_cdn_no_proxy_text),
+                                subtitleMaxLines = 4
+                            )
                         }
                     }
-                } else if (cloud != null && nodes.isEmpty()) {
-                    item(key = "empty_state") { EmptyState("No domains in CDN64 yet. Tap + to add one.") }
                 }
-                val list = domains.orEmpty().sortedBy { it.displayName().lowercase() }
+                val list = domains.orEmpty().sortedBy { (it.domain?.takeIf { d -> d.isNotBlank() } ?: it.id.orEmpty()).lowercase() }
                 if (list.isNotEmpty()) {
                     item(key = "old_cdn") {
-                        ListGroup("Old CDN") {
+                        ListGroup(stringResource(R.string.net_cdn_old)) {
                             list.forEachIndexed { i, cdn ->
                                 if (i > 0) GroupDivider()
                                 CdnRow(cdn) {
@@ -249,7 +244,7 @@ fun CdnView(navController: NavHostController, mainPadding: PaddingValues) {
             list,
             onEnable = { c, mode, hc ->
                 val node = nodeOf(ctx, c.nodeId)
-                if (node != null) req.launch(scope, spinner = "Enabling CDN64...", onError = { req.nodeError(it) }) {
+                if (node != null) req.launch(scope, spinner = ctx.getString(R.string.net_cdn_enabling), onError = { req.nodeError(it) }) {
                     node.enableCdn64(c.hostId, mode, hc)?.let { req.message("CDN64", it, R.drawable.error_24px) }
                     load(true)
                 }
@@ -262,7 +257,7 @@ fun CdnView(navController: NavHostController, mainPadding: PaddingValues) {
             exclude = (cloud?.hosts.orEmpty().map { it.fqdn } + domains.orEmpty().mapNotNull { it.domain }).map { it.lowercase() }.toSet(),
             onEnable = { input ->
                 showPicker = false
-                req.launch(scope, spinner = "Enabling CDN64...") {
+                req.launch(scope, spinner = ctx.getString(R.string.net_cdn_enabling)) {
                     val created = ipv64Retrying { IPv64Client.get(ctx).enableCloudCdn(input) }
                     cloud = CloudCdnOverview(cloud?.quota, cloud?.hosts.orEmpty().filterNot { it.fqdn.equals(created.fqdn, true) } + created)
                     CloudCdnCache.invalidate()
@@ -279,16 +274,16 @@ fun CdnView(navController: NavHostController, mainPadding: PaddingValues) {
 // Zeile der Liste (für eine ListGroup): nur Daten aus der Liste, keine Einzelabfragen
 @Composable
 private fun CdnRow(cdn: CdnDomain, onClick: (CdnDomain) -> Unit) {
-    val server = cdn.server?.name?.takeIf { it.isNotBlank() }?.let { "Server $it · " }.orEmpty()
-    val proxy = "Proxy: " + cdn.proxy?.state.proxyLabel() +
-            if (cdn.portmapper?.state == de.sr.ipv64.model.CdnPortmapperState.ON) " · Port mapper" else ""
+    val server = cdn.server?.name?.takeIf { it.isNotBlank() }?.let { stringResource(R.string.net_cdn_row_server, it) }.orEmpty()
+    val proxy = stringResource(R.string.net_cdn_row_proxy, cdn.proxy?.state.proxyLabel()) +
+            if (cdn.portmapper?.state == de.sr.ipv64.model.CdnPortmapperState.ON) stringResource(R.string.net_cdn_row_pm) else ""
     ListRow(
         title = cdn.displayName(),
         subtitle = server + cdn.trafficMb.trafficText() + "\n" + proxy,
         trailing = {
-            if (cdn.isBusy()) StatusChip("Working", colorResource(R.color.ipv64_orange))
-            else if (cdn.active == true) StatusChip("Active", colorResource(R.color.ipv64_green))
-            else StatusChip("Inactive", colorResource(R.color.ipv64_gray))
+            if (cdn.isBusy()) StatusChip(stringResource(R.string.net_working), colorResource(R.color.ipv64_orange))
+            else if (cdn.active == true) StatusChip(stringResource(R.string.net_active), colorResource(R.color.ipv64_green))
+            else StatusChip(stringResource(R.string.net_inactive), colorResource(R.color.ipv64_gray))
         },
         onClick = { onClick(cdn) }
     )

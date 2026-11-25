@@ -7,7 +7,16 @@ from core import API, data, page, route, iso, epoch, now, echo
 # ---------------------------------------------------------------- CDN
 CDN_SERVER = {"name": "cdn-fra-1", "hostname": "cdn-fra-1.ipv64.net", "ipv4": "203.0.113.50", "ipv6": "2001:db8:cd::50"}
 CDN64_HOSTS = {
-    "cdn.example.test": {"id": 1, "fqdn": "cdn.example.test", "mode": 3, "status": "active", "paused": False}
+    "cdn.example.test": {
+        "id": 1, "fqdn": "cdn.example.test", "mode": 3, "status": "active", "paused": False, "wildcard": True,
+        "target": {"target": "198.51.100.20", "port": 8443},
+        "traffic_month": {"bytes_in": 52_428_800, "bytes_out": 1_288_490_188},
+        "edges": [{"name": "fra-1"}, {"name": "ams-1"}],
+    },
+    "blocked.example.test": {
+        "id": 2, "fqdn": "blocked.example.test", "mode": 3, "status": "blocked", "paused": False,
+        "target": {"target": "198.51.100.21", "port": 80}, "blocked_reason": "Target not reachable from the edge",
+    },
 }
 
 

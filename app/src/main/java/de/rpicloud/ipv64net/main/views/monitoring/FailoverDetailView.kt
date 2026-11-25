@@ -1,5 +1,7 @@
 package de.rpicloud.ipv64net.main.views.monitoring
 
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -113,7 +115,7 @@ fun FailoverDetailView(navController: NavHostController, mainPadding: PaddingVal
                 done = { p -> !p.isTransitioning() }
             )
             if (finished == null) {
-                req.message("Still switching", "The switch is taking longer than expected. Pull down to refresh later.")
+                req.message(ctx.getString(R.string.mon_fd_still), ctx.getString(R.string.mon_fd_still_t))
             }
         }
     }
@@ -128,7 +130,7 @@ fun FailoverDetailView(navController: NavHostController, mainPadding: PaddingVal
         if (pull) refreshing = true
         req.launch(
             scope,
-            spinner = if (pull || policy != null) null else "Loading...",
+            spinner = if (pull || policy != null) null else ctx.getString(R.string.mon_loading),
             retry = { load() },
             planGate = true,
             onFinally = { refreshing = false }
@@ -160,17 +162,17 @@ fun FailoverDetailView(navController: NavHostController, mainPadding: PaddingVal
             IconButton(
                 enabled = p != null && !busy,
                 onClick = { navController.navigateWithArgs(Tab.failover_edit, NavKeys.EDIT_FAILOVER_ID to id) }
-            ) { Icon(painter = painterResource(R.drawable.edit_24px), contentDescription = "Edit") }
+            ) { Icon(painter = painterResource(R.drawable.edit_24px), contentDescription = stringResource(R.string.mon_edit)) }
             IconButton(
                 enabled = canDelete && !busy,
                 onClick = { confirm = DetailConfirm.Delete }
-            ) { Icon(painter = painterResource(R.drawable.delete_24px), contentDescription = "Delete") }
+            ) { Icon(painter = painterResource(R.drawable.delete_24px), contentDescription = stringResource(R.string.mon_delete)) }
         }
     ) {
         val unavailable = req.notAvailable
         when {
-            id == null -> EmptyState("Policy not found.")
-            unavailable != null -> NotAvailableView("DNS failover", unavailable)
+            id == null -> EmptyState(stringResource(R.string.mon_fd_not_found))
+            unavailable != null -> NotAvailableView(stringResource(R.string.mon_fd_feature), unavailable)
             p == null -> Box(modifier = Modifier)
             else -> RefreshableList(refreshing = refreshing, onRefresh = { load(pull = true) }) {
                 item(key = "header") { PolicySummary(p, transitioning) }
@@ -181,18 +183,18 @@ fun FailoverDetailView(navController: NavHostController, mainPadding: PaddingVal
                         enabled = !busy && !transitioning,
                         onFailover = { confirm = DetailConfirm.Failover },
                         onFallback = { confirm = DetailConfirm.Fallback },
-                        onPause = { act("Pausing...") { api, pid -> ipv64Retrying { api.failover.pause(pid) } } },
-                        onResume = { act("Resuming...") { api, pid -> ipv64Retrying { api.failover.resume(pid) } } }
+                        onPause = { act(ctx.getString(R.string.mon_fd_pausing)) { api, pid -> ipv64Retrying { api.failover.pause(pid) } } },
+                        onResume = { act(ctx.getString(R.string.mon_fd_resuming)) { api, pid -> ipv64Retrying { api.failover.resume(pid) } } }
                     )
                 }
 
                 item(key = "facts") { PolicyFacts(p) }
 
                 item(key = "monitors_header") {
-                    SectionRow("Monitors", "Add monitor", !busy) { showMonitorPicker = true }
+                    SectionRow(stringResource(R.string.mon_fd_monitors), stringResource(R.string.mon_fd_add_monitor), !busy) { showMonitorPicker = true }
                 }
                 if (p.monitors.isEmpty()) {
-                    item(key = "monitors_empty") { EmptyState("No monitors. Add a healthcheck that triggers the failover.") }
+                    item(key = "monitors_empty") { EmptyState(stringResource(R.string.mon_fd_no_monitors)) }
                 } else {
                     item(key = "monitors") {
                         ListGroup {
@@ -200,7 +202,7 @@ fun FailoverDetailView(navController: NavHostController, mainPadding: PaddingVal
                                 if (index > 0) GroupDivider()
                                 MonitorRow(monitor, enabled = !busy) {
                                     val token = monitor.healthcheck ?: return@MonitorRow
-                                    confirm = DetailConfirm.RemoveMonitor(token, monitor.name?.takeIf { it.isNotBlank() } ?: unknownCheckLabel(token))
+                                    confirm = DetailConfirm.RemoveMonitor(token, monitor.name?.takeIf { it.isNotBlank() } ?: unknownCheckLabel(ctx, token))
                                 }
                             }
                         }
@@ -208,10 +210,10 @@ fun FailoverDetailView(navController: NavHostController, mainPadding: PaddingVal
                 }
 
                 item(key = "rules_header") {
-                    SectionRow("Rules", "Add rule", !busy) { showRuleDialog = true }
+                    SectionRow(stringResource(R.string.mon_fd_rules), stringResource(R.string.mon_fd_add_rule), !busy) { showRuleDialog = true }
                 }
                 if (p.rules.isEmpty()) {
-                    item(key = "rules_empty") { EmptyState("No rules. Add an A or AAAA record that should be replaced.") }
+                    item(key = "rules_empty") { EmptyState(stringResource(R.string.mon_fd_no_rules)) }
                 } else {
                     item(key = "rules") {
                         ListGroup {
@@ -232,44 +234,43 @@ fun FailoverDetailView(navController: NavHostController, mainPadding: PaddingVal
     // ---- Bestätigungen ----
     when (val c = confirm) {
         DetailConfirm.Failover -> ConfirmDialog(
-            title = "Switch to replacement?",
-            text = "The DNS records of all rules are switched to their replacement targets now. " +
-                    "Visitors reach the replacement as soon as DNS caches expire. " +
-                    if (p?.mode == de.sr.ipv64.model.FailoverMode.AUTO_FAILOVER_AND_FALLBACK)
-                        "The policy may switch back automatically once the monitors are UP again."
-                    else "You have to switch back manually.",
-            confirmLabel = "Switch",
+            title = stringResource(R.string.mon_fd_sw_title),
+            text = stringResource(
+                R.string.mon_fd_sw_text,
+                if (p?.mode == de.sr.ipv64.model.FailoverMode.AUTO_FAILOVER_AND_FALLBACK) stringResource(R.string.mon_fd_sw_auto)
+                else stringResource(R.string.mon_fd_sw_manual)
+            ),
+            confirmLabel = stringResource(R.string.mon_fd_switch),
             destructive = true,
             onConfirm = {
                 confirm = null
-                act("Switching...") { api, pid -> ipv64Retrying { api.failover.failover(pid) } }
+                act(ctx.getString(R.string.mon_fd_switching)) { api, pid -> ipv64Retrying { api.failover.failover(pid) } }
             },
             onDismiss = { confirm = null }
         )
 
         DetailConfirm.Fallback -> ConfirmDialog(
-            title = "Switch back?",
-            text = "The DNS records of all rules are switched back to their original targets. " +
-                    "If the original server is still unreachable, visitors will see errors until the replacement is used again.",
-            confirmLabel = "Switch back",
+            title = stringResource(R.string.mon_fd_fb_title),
+            text = stringResource(R.string.mon_fd_fb_text),
+            confirmLabel = stringResource(R.string.mon_fd_fb_label),
             destructive = true,
             onConfirm = {
                 confirm = null
-                act("Switching back...") { api, pid -> ipv64Retrying { api.failover.fallback(pid) } }
+                act(ctx.getString(R.string.mon_fd_switching_back)) { api, pid -> ipv64Retrying { api.failover.fallback(pid) } }
             },
             onDismiss = { confirm = null }
         )
 
         DetailConfirm.Delete -> ConfirmDialog(
-            title = "Delete policy?",
-            text = "\"${p?.name.orEmpty()}\" with its monitors and rules will be deleted. This cannot be undone.",
-            confirmLabel = "Delete",
+            title = stringResource(R.string.mon_fd_del_title),
+            text = stringResource(R.string.mon_fd_del_text, p?.name.orEmpty()),
+            confirmLabel = stringResource(R.string.mon_delete),
             destructive = true,
             onConfirm = {
                 confirm = null
                 val pid = id
                 if (pid != null) {
-                    req.launch(scope, spinner = "Deleting...") {
+                    req.launch(scope, spinner = ctx.getString(R.string.mon_fd_deleting)) {
                         ipv64Retrying { IPv64Client.get(ctx).failover.delete(pid) }
                         FailoverCache.removeWhere { it.id == pid }
                         // Plan-Zähler (failoverPolicies) hat sich geändert
@@ -282,15 +283,15 @@ fun FailoverDetailView(navController: NavHostController, mainPadding: PaddingVal
         )
 
         is DetailConfirm.RemoveMonitor -> ConfirmDialog(
-            title = "Remove monitor?",
-            text = "${c.name} will no longer trigger this failover policy.",
-            confirmLabel = "Remove",
+            title = stringResource(R.string.mon_fd_rm_mon_title),
+            text = stringResource(R.string.mon_fd_rm_mon_text, c.name),
+            confirmLabel = stringResource(R.string.mon_remove),
             destructive = true,
             onConfirm = {
                 confirm = null
                 val pid = id
                 if (pid != null) {
-                    req.launch(scope, spinner = "Removing...") {
+                    req.launch(scope, spinner = ctx.getString(R.string.mon_fd_removing)) {
                         ipv64Retrying { IPv64Client.get(ctx).failover.removeMonitor(pid, c.token) }
                         policy?.let { store(it.copy(monitors = it.monitors.filterNot { m -> m.healthcheck == c.token })) }
                     }
@@ -300,16 +301,18 @@ fun FailoverDetailView(navController: NavHostController, mainPadding: PaddingVal
         )
 
         is DetailConfirm.RemoveRule -> ConfirmDialog(
-            title = "Remove rule?",
-            text = "${c.name} will no longer be protected by this policy." +
-                    if (p?.status == FailoverStatus.FAILED_OVER) " Records that are currently replaced may be restored." else "",
-            confirmLabel = "Remove",
+            title = stringResource(R.string.mon_fd_rm_rule_title),
+            text = stringResource(
+                R.string.mon_fd_rm_rule_text, c.name,
+                if (p?.status == FailoverStatus.FAILED_OVER) stringResource(R.string.mon_fd_rm_rule_restore) else ""
+            ),
+            confirmLabel = stringResource(R.string.mon_remove),
             destructive = true,
             onConfirm = {
                 confirm = null
                 val pid = id
                 if (pid != null) {
-                    req.launch(scope, spinner = "Removing...") {
+                    req.launch(scope, spinner = ctx.getString(R.string.mon_fd_removing)) {
                         ipv64Retrying { IPv64Client.get(ctx).failover.removeRule(pid, c.record) }
                         policy?.let { store(it.copy(rules = it.rules.filterNot { r -> r.record == c.record })) }
                     }
@@ -326,13 +329,13 @@ fun FailoverDetailView(navController: NavHostController, mainPadding: PaddingVal
         Hc2CheckPickerDialog(
             initial = emptyList(),
             multi = false,
-            title = "Select monitor",
+            title = stringResource(R.string.mon_fd_select_monitor),
             onConfirm = { tokens ->
                 showMonitorPicker = false
                 val token = tokens.firstOrNull()
                 if (token != null) {
                     if (policy?.monitors?.any { it.healthcheck == token } == true) {
-                        req.message("Already added", "This healthcheck is already a monitor of this policy.")
+                        req.message(ctx.getString(R.string.mon_fd_already), ctx.getString(R.string.mon_fd_already_t))
                     } else {
                         pendingNegate = false
                         pendingMonitor = token
@@ -345,10 +348,10 @@ fun FailoverDetailView(navController: NavHostController, mainPadding: PaddingVal
     pendingMonitor?.let { token ->
         AlertDialog(
             onDismissRequest = { pendingMonitor = null },
-            title = { Text("Add monitor") },
+            title = { Text(stringResource(R.string.mon_fd_add_title)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text("Healthcheck …${token.takeLast(4)} will be added as monitor.")
+                    Text(stringResource(R.string.mon_fd_add_text, token.takeLast(4)))
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -356,9 +359,9 @@ fun FailoverDetailView(navController: NavHostController, mainPadding: PaddingVal
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("Inverted", style = MaterialTheme.typography.bodyLarge)
+                            Text(stringResource(R.string.mon_fd_inverted), style = MaterialTheme.typography.bodyLarge)
                             Text(
-                                "Counts UP as DOWN and DOWN as UP.",
+                                stringResource(R.string.mon_fd_inverted_d),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -371,10 +374,10 @@ fun FailoverDetailView(navController: NavHostController, mainPadding: PaddingVal
                 TextButton(onClick = {
                     val negate = pendingNegate
                     pendingMonitor = null
-                    act("Adding monitor...") { api, pid -> ipv64Retrying { api.failover.addMonitor(pid, token, negate) } }
-                }) { Text("Add") }
+                    act(ctx.getString(R.string.mon_fd_adding_monitor)) { api, pid -> ipv64Retrying { api.failover.addMonitor(pid, token, negate) } }
+                }) { Text(stringResource(R.string.mon_add)) }
             },
-            dismissButton = { TextButton(onClick = { pendingMonitor = null }) { Text("Cancel") } }
+            dismissButton = { TextButton(onClick = { pendingMonitor = null }) { Text(stringResource(R.string.mon_cancel)) } }
         )
     }
 
@@ -384,7 +387,7 @@ fun FailoverDetailView(navController: NavHostController, mainPadding: PaddingVal
             existingRecordRefs = p?.rules?.mapNotNull { it.record }?.toSet().orEmpty(),
             onConfirm = { request ->
                 showRuleDialog = false
-                act("Adding rule...") { api, pid -> ipv64Retrying { api.failover.addRule(pid, request) } }
+                act(ctx.getString(R.string.mon_fd_adding_rule)) { api, pid -> ipv64Retrying { api.failover.addRule(pid, request) } }
             },
             onDismiss = { showRuleDialog = false }
         )
@@ -397,7 +400,7 @@ fun FailoverDetailView(navController: NavHostController, mainPadding: PaddingVal
 private fun PolicySummary(policy: FailoverPolicy, transitioning: Boolean) {
     ListGroup {
         ListRow(
-            title = policy.name?.takeIf { it.isNotBlank() } ?: "Unnamed policy",
+            title = policy.name?.takeIf { it.isNotBlank() } ?: stringResource(R.string.mon_fo_unnamed),
             subtitle = policy.mode.failoverTitle(),
             trailing = { StatusChip(policy.status.failoverLabel(), policy.status.failoverColor()) }
         )
@@ -408,7 +411,7 @@ private fun PolicySummary(policy: FailoverPolicy, transitioning: Boolean) {
             ) {
                 LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                 Text(
-                    "Switching DNS records. This usually takes a few seconds.",
+                    stringResource(R.string.mon_fd_switching_dns),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -419,32 +422,33 @@ private fun PolicySummary(policy: FailoverPolicy, transitioning: Boolean) {
 
 @Composable
 private fun PolicyFacts(policy: FailoverPolicy) {
-    ListGroup("Details") {
-        InfoRow("Mode", policy.mode.failoverTitle(), GroupRowPadding)
+    ListGroup(stringResource(R.string.mon_fd_details)) {
+        InfoRow(stringResource(R.string.mon_fd_mode), policy.mode.failoverTitle(), GroupRowPadding)
         GroupDivider()
-        InfoRow("Monitor logic", policy.linking.failoverTitle(), GroupRowPadding)
+        InfoRow(stringResource(R.string.mon_fd_logic), policy.linking.failoverTitle(), GroupRowPadding)
         GroupDivider()
-        InfoRow("Fall back only when all monitors are UP", if (policy.fallbackRequiresAll == true) "Yes" else "No", GroupRowPadding)
+        InfoRow(stringResource(R.string.mon_fd_fb_all), stringResource(if (policy.fallbackRequiresAll == true) R.string.mon_yes else R.string.mon_no), GroupRowPadding)
         GroupDivider()
-        InfoRow("Notifications", notificationText(policy), GroupRowPadding)
+        InfoRow(stringResource(R.string.mon_fd_notifications), notificationText(policy), GroupRowPadding)
         GroupDivider()
-        InfoRow("Monitors down", "${policy.monitorsDown ?: 0} of ${policy.monitors.size}", GroupRowPadding)
+        InfoRow(stringResource(R.string.mon_fd_down), stringResource(R.string.mon_fd_down_v, policy.monitorsDown ?: 0, policy.monitors.size), GroupRowPadding)
         GroupDivider()
-        InfoRow("Last check", policy.lastCheckAt?.formatRelative(), GroupRowPadding)
+        InfoRow(stringResource(R.string.mon_fd_last_check), policy.lastCheckAt?.formatRelative(), GroupRowPadding)
         if (policy.manual == true) {
             GroupDivider()
-            InfoRow("Last switch", "Manual", GroupRowPadding)
+            InfoRow(stringResource(R.string.mon_fd_last_switch), stringResource(R.string.mon_fd_manual), GroupRowPadding)
         }
     }
 }
 
+@Composable
 private fun notificationText(policy: FailoverPolicy): String {
-    if (policy.notificationsEnabled != true) return "Off"
+    if (policy.notificationsEnabled != true) return stringResource(R.string.mon_off)
     val parts = mutableListOf<String>()
-    if (policy.hasAccountEmail()) parts += "Account e-mail"
+    if (policy.hasAccountEmail()) parts += stringResource(R.string.mon_fd_n_account)
     val others = policy.otherIntegrations().size
-    if (others > 0) parts += "$others other integration" + if (others == 1) "" else "s"
-    return if (parts.isEmpty()) "On, no recipient" else parts.joinToString(" + ")
+    if (others > 0) parts += pluralStringResource(R.plurals.mon_fd_n_other, others, others)
+    return if (parts.isEmpty()) stringResource(R.string.mon_fd_n_none) else parts.joinToString(" + ")
 }
 
 @Composable
@@ -461,17 +465,17 @@ private fun PolicyActions(
             when (policy.status) {
                 FailoverStatus.ACTIVE -> {
                     FilledTonalButton(onClick = onFailover, enabled = enabled && policy.rules.isNotEmpty(), modifier = Modifier.weight(1f)) {
-                        Text("Switch to replacement")
+                        Text(stringResource(R.string.mon_fd_switch_repl))
                     }
-                    OutlinedButton(onClick = onPause, enabled = enabled) { Text("Pause") }
+                    OutlinedButton(onClick = onPause, enabled = enabled) { Text(stringResource(R.string.mon_fd_pause)) }
                 }
 
                 FailoverStatus.FAILED_OVER -> FilledTonalButton(onClick = onFallback, enabled = enabled, modifier = Modifier.weight(1f)) {
-                    Text("Switch back to original")
+                    Text(stringResource(R.string.mon_fd_switch_orig))
                 }
 
                 FailoverStatus.PAUSED -> FilledTonalButton(onClick = onResume, enabled = enabled, modifier = Modifier.weight(1f)) {
-                    Text("Resume")
+                    Text(stringResource(R.string.mon_fd_resume))
                 }
 
                 else -> Unit
@@ -479,7 +483,7 @@ private fun PolicyActions(
         }
         if (policy.status == FailoverStatus.ACTIVE && policy.rules.isEmpty()) {
             Text(
-                "Add a rule before switching manually.",
+                stringResource(R.string.mon_fd_add_rule_first),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -504,15 +508,15 @@ private fun SectionRow(title: String, addLabel: String, enabled: Boolean, onAdd:
 @Composable
 private fun MonitorRow(monitor: FailoverMonitor, enabled: Boolean, onRemove: () -> Unit) {
     ListRow(
-        title = monitor.name?.takeIf { it.isNotBlank() } ?: unknownCheckLabel(monitor.healthcheck.orEmpty()),
-        subtitle = if (monitor.negate == true) "Inverted" else null,
+        title = monitor.name?.takeIf { it.isNotBlank() } ?: unknownCheckLabel(LocalContext.current, monitor.healthcheck.orEmpty()),
+        subtitle = if (monitor.negate == true) stringResource(R.string.mon_fd_inverted) else null,
         trailing = {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 monitor.healthcheckStatus?.takeIf { it.isNotBlank() }?.let {
                     StatusChip(it.uppercase(), failoverMonitorColor(it))
                 }
                 IconButton(onClick = onRemove, enabled = enabled) {
-                    Icon(painter = painterResource(R.drawable.close_24px), contentDescription = "Remove monitor")
+                    Icon(painter = painterResource(R.drawable.close_24px), contentDescription = stringResource(R.string.mon_fd_rm_monitor_cd))
                 }
             }
         }
@@ -522,13 +526,17 @@ private fun MonitorRow(monitor: FailoverMonitor, enabled: Boolean, onRemove: () 
 @Composable
 private fun RuleRow(rule: FailoverRule, enabled: Boolean, onRemove: () -> Unit) {
     ListRow(
-        title = "${rule.fqdn?.takeIf { it.isNotBlank() } ?: "Record …" + rule.record.orEmpty().takeLast(4)} (${rule.recordType ?: "?"})",
+        title = stringResource(
+            R.string.mon_fd_rule_title,
+            rule.fqdn?.takeIf { it.isNotBlank() } ?: stringResource(R.string.mon_ft_record, rule.record.orEmpty().takeLast(4)),
+            rule.recordType ?: "?"
+        ),
         subtitle = rule.target.describe(OfflinePageCache.peek()),
         trailing = {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 StatusChip(rule.state.ruleLabel(), rule.state.ruleColor())
                 IconButton(onClick = onRemove, enabled = enabled) {
-                    Icon(painter = painterResource(R.drawable.close_24px), contentDescription = "Remove rule")
+                    Icon(painter = painterResource(R.drawable.close_24px), contentDescription = stringResource(R.string.mon_fd_rm_rule_cd))
                 }
             }
         }

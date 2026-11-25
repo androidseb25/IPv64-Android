@@ -1,5 +1,7 @@
 package de.rpicloud.ipv64net.main.views.network
 
+import androidx.annotation.StringRes
+import androidx.compose.ui.res.stringResource
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
@@ -46,18 +48,20 @@ const val DNS64_MAX_SOURCES_PER_KIND = 5
 // Zustand und Beschriftungen
 // =============================================================================================
 
+@Composable
 fun Dns64Client.displayName(): String =
-    name?.takeIf { it.isNotBlank() } ?: clientId?.takeIf { it.isNotBlank() } ?: "DNS64 client"
+    name?.takeIf { it.isNotBlank() } ?: clientId?.takeIf { it.isNotBlank() } ?: stringResource(R.string.net_dns64_client)
 
 // Der Client oder eine seiner Regeln wird noch vom Hintergrunddienst umgesetzt
 fun Dns64Client.isApplying(): Boolean =
     state == Dns64State.APPLYING || rules.any { it.state == Dns64State.APPLYING }
 
-fun Dns64State?.dns64Label(): String = when (this) {
-    Dns64State.READY -> "Ready"
-    Dns64State.APPLYING -> "Applying"
-    null -> "Unknown"
-}
+@Composable
+fun Dns64State?.dns64Label(): String = stringResource(when (this) {
+    Dns64State.READY -> R.string.net_dns64_state_ready
+    Dns64State.APPLYING -> R.string.net_dns64_state_applying
+    null -> R.string.net_unknown
+})
 
 @Composable
 fun Dns64State?.dns64Color(): Color = colorResource(
@@ -77,40 +81,48 @@ fun Dns64RuleAction?.dns64ActionColor(): Color = colorResource(
     }
 )
 
-fun Dns64RuleAction?.dns64ActionLabel(): String = when (this) {
-    Dns64RuleAction.ALLOW -> "Allow"
-    Dns64RuleAction.BLOCK -> "Block"
-    null -> "Unknown"
+@Composable
+fun Dns64RuleAction?.dns64ActionLabel(): String = stringResource(when (this) {
+    Dns64RuleAction.ALLOW -> R.string.net_allow
+    Dns64RuleAction.BLOCK -> R.string.net_block
+    null -> R.string.net_unknown
+})
+
+@StringRes
+fun Dns64Blocklist.dns64TitleRes(): Int = when (this) {
+    Dns64Blocklist.ADS -> R.string.net_dns64_bl_ads
+    Dns64Blocklist.ADULT -> R.string.net_dns64_bl_adult
+    Dns64Blocklist.THREATS -> R.string.net_dns64_bl_threats
 }
 
-fun Dns64Blocklist.dns64Title(): String = when (this) {
-    Dns64Blocklist.ADS -> "Ads and trackers"
-    Dns64Blocklist.ADULT -> "Adult content"
-    Dns64Blocklist.THREATS -> "Threats"
-}
+@Composable
+fun Dns64Blocklist.dns64Title(): String = stringResource(dns64TitleRes())
 
-fun Dns64Blocklist.dns64Description(): String = when (this) {
-    Dns64Blocklist.ADS -> "Blocks advertising and tracking domains."
-    Dns64Blocklist.ADULT -> "Blocks adult websites."
-    Dns64Blocklist.THREATS -> "Blocks malware, phishing and other dangerous domains."
-}
+@Composable
+fun Dns64Blocklist.dns64Description(): String = stringResource(when (this) {
+    Dns64Blocklist.ADS -> R.string.net_dns64_bl_ads_desc
+    Dns64Blocklist.ADULT -> R.string.net_dns64_bl_adult_desc
+    Dns64Blocklist.THREATS -> R.string.net_dns64_bl_threats_desc
+})
 
 // adult und threats gibt es nicht im Free-Paket; der Server antwortet dort mit 403
 fun Dns64Blocklist.isPaidOnly(): Boolean = this == Dns64Blocklist.ADULT || this == Dns64Blocklist.THREATS
 
 // Name eines Servers für die Anzeige (Standort, sonst Hostname)
+@Composable
 fun Dns64Server.displayName(index: Int): String =
-    location?.takeIf { it.isNotBlank() } ?: hostname?.takeIf { it.isNotBlank() } ?: "Server ${index + 1}"
+    location?.takeIf { it.isNotBlank() } ?: hostname?.takeIf { it.isNotBlank() } ?: stringResource(R.string.net_dns64_server_n, index + 1)
 
 // Quellen einer Art (ohne Art: Einträge mit fqdn zählen als Record)
 fun List<Dns64Source>.ofKind(kind: Dns64SourceKind): List<Dns64Source> =
     filter { (it.kind ?: if (it.fqdn != null) Dns64SourceKind.RECORD else Dns64SourceKind.IP) == kind }
 
 // Anzeigetext einer Quelle: Record = FQDN (mit aktueller Adresse), IP = Adresse
+@Composable
 fun Dns64Source.displayText(): String = when {
     !fqdn.isNullOrBlank() -> fqdn!!
     !address.isNullOrBlank() -> address!!
-    else -> "Unknown source"
+    else -> stringResource(R.string.net_dns64_unknown_source)
 }
 
 // Antworten auf Änderungen (PATCH, POST) enthalten Regeln/Quellen nicht (nur die Detailansicht): sie bleiben dann

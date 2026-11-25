@@ -1,5 +1,7 @@
 package de.rpicloud.ipv64net.main.views.network
 
+import android.content.Context
+import androidx.compose.ui.res.stringResource
 import de.rpicloud.ipv64net.main.views.security.countryFlag
 import androidx.annotation.ColorRes
 import androidx.compose.foundation.layout.Arrangement
@@ -77,7 +79,7 @@ private class ModSection(
     val stats: List<Pair<String, String>> = emptyList(),
     val facts: List<InfoItem> = emptyList(),
     val rows: List<ModRow> = emptyList(),
-    val empty: String = "Nothing to show.",
+    val empty: String? = null,
     val error: String? = null,
     val bars: List<Pair<String, Long>> = emptyList(),
     val ranks: List<RankRow>? = null,
@@ -86,18 +88,18 @@ private class ModSection(
 )
 
 // One failing section shows its error inline; the others stay
-private suspend fun section(title: String, block: suspend () -> ModSection): ModSection =
+private suspend fun section(ctx: Context, title: String, block: suspend () -> ModSection): ModSection =
     try {
         block()
     } catch (e: IPv64Exception) {
-        ModSection(title, error = if (e is Node64ApiException && e.status == 404) "Not available on this node." else localNodeError(e).let { "${it.first}: ${it.second}" })
+        ModSection(title, error = if (e is Node64ApiException && e.status == 404) ctx.getString(R.string.net_not_on_node) else localNodeError(ctx, e).let { "${it.first}: ${it.second}" })
     }
 
 private fun List<Honeypot64Count>.rows() = map { RankRow(it.key ?: "–", it.count ?: 0L, (it.count ?: 0L).formatCount()) }
 
-private val hourFmt = java.time.format.DateTimeFormatter.ofPattern("HH:mm").withZone(java.time.ZoneId.systemDefault())
+private fun hourFmt() = java.time.format.DateTimeFormatter.ofLocalizedTime(java.time.format.FormatStyle.SHORT).withZone(java.time.ZoneId.systemDefault())
 
-// Stats-based sections share one request: its failure shows once (in "Last 24 hours"), the others stay hidden
+// Stats-based sections share one request: its failure shows once (in ctx.getString(R.string.net_mod_24h)), the others stay hidden
 private suspend fun statSection(stats: Deferred<Result<Honeypot64Stats>>, title: String, show: (Honeypot64Stats) -> Boolean = { true }, build: (Honeypot64Stats) -> ModSection): ModSection {
     val s = stats.await().getOrNull() ?: return ModSection(title, hidden = true)
     return if (show(s)) build(s) else ModSection(title, hidden = true)
@@ -116,121 +118,121 @@ private fun stateColor(s: CheckStateValue?): Int = when (s) {
     else -> R.color.ipv64_gray
 }
 
-private suspend fun loadModule(node: Node64, module: String): List<ModSection> = coroutineScope {
+private suspend fun loadModule(ctx: Context, node: Node64, module: String): List<ModSection> = coroutineScope {
     // One shared request; its failure is a value so it cannot cancel the sibling sections
     val stats = async { try { Result.success(node.honeypot.stats(top = TOP)) } catch (e: IPv64Exception) { Result.failure(e) } }
     when (module.lowercase()) {
         "honeypot" -> listOf(
             async {
-                section("Status") {
+                section(ctx, ctx.getString(R.string.net_status)) {
                     val s = node.honeypot.status()
                     ModSection(
-                        "Status",
+                        ctx.getString(R.string.net_status),
                         facts = listOf(
-                            InfoItem("State", if (s.running == true) "Running" else "Not running"),
-                            InfoItem("Version", s.version),
-                            InfoItem("Profile", s.profile),
-                            InfoItem("Services", s.services.size.toString()),
-                            InfoItem("Connections", s.counters?.connections?.toString()),
-                            InfoItem("Logins", s.counters?.logins?.toString())
+                            InfoItem(ctx.getString(R.string.net_mod_state), if (s.running == true) ctx.getString(R.string.net_mod_running) else ctx.getString(R.string.net_mod_not_running)),
+                            InfoItem(ctx.getString(R.string.net_nd_version), s.version),
+                            InfoItem(ctx.getString(R.string.net_mod_profile), s.profile),
+                            InfoItem(ctx.getString(R.string.net_mod_services), s.services.size.toString()),
+                            InfoItem(ctx.getString(R.string.net_mod_connections), s.counters?.connections?.toString()),
+                            InfoItem(ctx.getString(R.string.net_mod_logins), s.counters?.logins?.toString())
                         ).filter { !it.value.isNullOrBlank() }
                     )
                 }
             },
             async {
-                section("Last 24 hours") {
+                section(ctx, ctx.getString(R.string.net_mod_24h)) {
                     val s = stats.await().getOrThrow()
                     ModSection(
-                        "Last 24 hours",
-                        stats = listOf("Events" to "${s.events ?: 0}", "Sources" to "${s.sources ?: 0}", "Logins" to "${s.logins ?: 0}")
+                        ctx.getString(R.string.net_mod_24h),
+                        stats = listOf(ctx.getString(R.string.net_mod_events) to "${s.events ?: 0}", ctx.getString(R.string.net_mod_sources) to "${s.sources ?: 0}", ctx.getString(R.string.net_mod_logins) to "${s.logins ?: 0}")
                     )
                 }
             },
             async {
-                statSection(stats, "Attacks (last 24 h)", { it.timeline.isNotEmpty() }) { s ->
-                    ModSection("Attacks (last 24 h)", bars = s.timeline.map { (it.time?.let { t -> hourFmt.format(java.time.Instant.ofEpochMilli(t.toEpochMilliseconds())) } ?: "–") to (it.events ?: 0L) })
+                statSection(stats, ctx.getString(R.string.net_mod_attacks), { it.timeline.isNotEmpty() }) { s ->
+                    ModSection(ctx.getString(R.string.net_mod_attacks), bars = s.timeline.map { (it.time?.let { t -> hourFmt().format(java.time.Instant.ofEpochMilli(t.toEpochMilliseconds())) } ?: "–") to (it.events ?: 0L) })
                 }
             },
-            async { rank(stats, "Top attackers", always = true) { s -> s.topSources.map { RankRow(it.key ?: "–", it.count ?: 0L, listOfNotNull((it.count ?: 0L).formatCount(), it.country?.countryFlag()).joinToString(" · ")) } } },
-            async { rank(stats, "Top ports", always = true) { it.byPort.rows() } },
+            async { rank(stats, ctx.getString(R.string.net_mod_top_attackers), always = true) { s -> s.topSources.map { RankRow(it.key ?: "–", it.count ?: 0L, listOfNotNull((it.count ?: 0L).formatCount(), it.country?.countryFlag()).joinToString(" · ")) } } },
+            async { rank(stats, ctx.getString(R.string.net_mod_top_ports), always = true) { it.byPort.rows() } },
             async {
-                rank(stats, "Top countries", always = true) { s ->
-                    s.byCountry.map { RankRow(it.key?.countryFlag() ?: "–", it.count ?: 0L, "${(it.count ?: 0L).formatCount()} · ${it.sources ?: 0} sources") }
+                rank(stats, ctx.getString(R.string.net_mod_top_countries), always = true) { s ->
+                    s.byCountry.map { RankRow(it.key?.countryFlag() ?: "–", it.count ?: 0L, ctx.getString(R.string.net_mod_sources_n, (it.count ?: 0L).formatCount(), (it.sources ?: 0).toInt())) }
                 }
             },
-            async { rank(stats, "Services") { it.byService.rows() } },
-            async { rank(stats, "Attack kinds") { it.byKind.rows() } },
-            async { rank(stats, "Usernames", mono = true) { it.topUsers.rows() } },
-            async { rank(stats, "Passwords", mono = true) { it.topPasswords.rows() } },
-            async { rank(stats, "Paths", mono = true) { it.topPaths.rows() } },
-            async { rank(stats, "User agents") { it.topUserAgents.rows() } },
+            async { rank(stats, ctx.getString(R.string.net_mod_services)) { it.byService.rows() } },
+            async { rank(stats, ctx.getString(R.string.net_mod_kinds)) { it.byKind.rows() } },
+            async { rank(stats, ctx.getString(R.string.net_mod_users), mono = true) { it.topUsers.rows() } },
+            async { rank(stats, ctx.getString(R.string.net_mod_passwords), mono = true) { it.topPasswords.rows() } },
+            async { rank(stats, ctx.getString(R.string.net_mod_paths), mono = true) { it.topPaths.rows() } },
+            async { rank(stats, ctx.getString(R.string.net_mod_agents)) { it.topUserAgents.rows() } },
             async {
-                section("Recent events") {
+                section(ctx, ctx.getString(R.string.net_mod_recent)) {
                     val ev = node.honeypot.events(limit = 20)
                     ModSection(
-                        "Recent events",
+                        ctx.getString(R.string.net_mod_recent),
                         rows = ev.map {
                             ModRow(
                                 it.src ?: "–",
-                                listOfNotNull(it.time.ago(), it.service ?: it.port?.let { p -> "port $p" }, it.country?.countryFlag()).filter { s -> s.isNotBlank() }.joinToString(" · ")
+                                listOfNotNull(it.time.ago(), it.service ?: it.port?.let { p -> ctx.getString(R.string.net_mod_port, p) }, it.country?.countryFlag()).filter { s -> s.isNotBlank() }.joinToString(" · ")
                             )
                         },
-                        empty = "No events yet."
+                        empty = ctx.getString(R.string.net_mod_no_events)
                     )
                 }
             }
         )
         "dns64" -> listOf(
             async {
-                section("Status") {
+                section(ctx, ctx.getString(R.string.net_status)) {
                     val s = node.dns64.status()
                     ModSection(
-                        "Status",
+                        ctx.getString(R.string.net_status),
                         facts = listOf(
-                            InfoItem("Version", s.version),
-                            InfoItem("Listen", s.listen, monospace = true),
-                            InfoItem("Filtering", if (s.blocking?.paused == true) "Paused" else "Active"),
-                            InfoItem("Running since", s.startedAt?.formatGermanTime())
+                            InfoItem(ctx.getString(R.string.net_nd_version), s.version),
+                            InfoItem(ctx.getString(R.string.net_mod_listen), s.listen, monospace = true),
+                            InfoItem(ctx.getString(R.string.net_dns64_filtering), if (s.blocking?.paused == true) ctx.getString(R.string.net_live_paused) else ctx.getString(R.string.net_active)),
+                            InfoItem(ctx.getString(R.string.net_mod_running_since), s.startedAt?.formatGermanTime())
                         ).filter { !it.value.isNullOrBlank() }
                     )
                 }
             },
             async {
-                section("Last 24 hours") {
+                section(ctx, ctx.getString(R.string.net_mod_24h)) {
                     val s = node.dns64.summary(DNS64Range.HOURS_24).summary
                     val total = s?.total ?: 0
                     val blocked = s?.blocked ?: 0
                     ModSection(
-                        "Last 24 hours",
+                        ctx.getString(R.string.net_mod_24h),
                         stats = listOf(
-                            "Queries" to "$total",
-                            "Blocked" to "$blocked",
-                            "Blocked %" to if (total > 0) (blocked * 100.0 / total).let { p -> if (p < 10) "%.1f %%".format(p) else "${p.toInt()} %" } else "–",
-                            "Clients" to "${s?.clients ?: 0}"
+                            ctx.getString(R.string.net_dns_queries) to "$total",
+                            ctx.getString(R.string.net_dns_blocked) to "$blocked",
+                            ctx.getString(R.string.net_mod_blocked_pct) to if (total > 0) (blocked * 100.0 / total).let { p -> if (p < 10) "%.1f %%".format(p) else "${p.toInt()} %" } else "–",
+                            ctx.getString(R.string.net_dns_clients) to "${s?.clients ?: 0}"
                         )
                     )
                 }
             },
-            *listOf("Top blocked domains" to DNS64TopKind.BLOCKED, "Top queried domains" to DNS64TopKind.ALLOWED, "Top clients" to DNS64TopKind.CLIENTS).map { (t, kind) ->
+            *listOf(ctx.getString(R.string.net_dns_top_blocked) to DNS64TopKind.BLOCKED, ctx.getString(R.string.net_dns_top_queried) to DNS64TopKind.ALLOWED, ctx.getString(R.string.net_dns_top_clients) to DNS64TopKind.CLIENTS).map { (t, kind) ->
                 async {
-                    section(t) {
-                        ModSection(t, rows = node.dns64.top(kind, DNS64Range.HOURS_24, limit = TOP).map { ModRow(it.name ?: it.hostname ?: "–", it.hostname.takeIf { _ -> it.name != null }, "${it.count ?: 0}" to R.color.ipv64_gray) }, empty = "No data yet.")
+                    section(ctx, t) {
+                        ModSection(t, rows = node.dns64.top(kind, DNS64Range.HOURS_24, limit = TOP).map { ModRow(it.name ?: it.hostname ?: "–", it.hostname.takeIf { _ -> it.name != null }, "${it.count ?: 0}" to R.color.ipv64_gray) }, empty = ctx.getString(R.string.net_mod_no_data))
                     }
                 }
             }.toTypedArray()
         )
         "cdn64" -> listOf(
             async {
-                section("Hosts") {
+                section(ctx, ctx.getString(R.string.net_mod_hosts)) {
                     ModSection(
-                        "Hosts",
+                        ctx.getString(R.string.net_mod_hosts),
                         rows = node.proxy.hosts.list().map { h ->
                             val (txt, col) = when {
-                                h.enabled == false -> "Disabled" to R.color.ipv64_gray
-                                h.reach?.state == HostReachState.UP -> "Up" to R.color.ipv64_green
-                                h.reach?.state == HostReachState.SLOW -> "Slow" to R.color.ipv64_orange
-                                h.reach?.state == HostReachState.DOWN -> "Down" to R.color.ipv64_red
-                                else -> "Enabled" to R.color.ipv64_gray
+                                h.enabled == false -> ctx.getString(R.string.net_mod_disabled) to R.color.ipv64_gray
+                                h.reach?.state == HostReachState.UP -> ctx.getString(R.string.net_mod_up) to R.color.ipv64_green
+                                h.reach?.state == HostReachState.SLOW -> ctx.getString(R.string.net_mod_slow) to R.color.ipv64_orange
+                                h.reach?.state == HostReachState.DOWN -> ctx.getString(R.string.net_mod_down) to R.color.ipv64_red
+                                else -> ctx.getString(R.string.net_mod_enabled) to R.color.ipv64_gray
                             }
                             ModRow(
                                 h.names.joinToString().ifBlank { "–" },
@@ -238,21 +240,21 @@ private suspend fun loadModule(node: Node64, module: String): List<ModSection> =
                                 txt to col
                             )
                         },
-                        empty = "No hosts."
+                        empty = ctx.getString(R.string.net_mod_no_hosts)
                     )
                 }
             }
         )
         "dyndns" -> listOf(
             async {
-                section("Targets") {
+                section(ctx, ctx.getString(R.string.net_mod_targets)) {
                     ModSection(
-                        "Targets",
+                        ctx.getString(R.string.net_mod_targets),
                         rows = node.dynDns.listTargets().map { t ->
                             val st = t.status
                             ModRow(
                                 t.fqdn ?: listOfNotNull(t.host, t.domain).joinToString(".").ifBlank { "–" },
-                                listOfNotNull(t.lastIpv4, t.lastIpv6, t.lastOkAt.ago()?.let { a -> "updated $a" }, t.lastError.takeIf { st != DynDnsTargetStatus.OK })
+                                listOfNotNull(t.lastIpv4, t.lastIpv6, t.lastOkAt.ago()?.let { a -> ctx.getString(R.string.net_mod_updated, a) }, t.lastError.takeIf { st != DynDnsTargetStatus.OK })
                                     .filter { s -> s.isNotBlank() }.joinToString(" · "),
                                 (st?.value?.replaceFirstChar { ch -> ch.uppercase() } ?: "–") to when (st) {
                                     DynDnsTargetStatus.OK -> R.color.ipv64_green
@@ -261,21 +263,21 @@ private suspend fun loadModule(node: Node64, module: String): List<ModSection> =
                                 }
                             )
                         },
-                        empty = "No targets."
+                        empty = ctx.getString(R.string.net_mod_no_targets)
                     )
                 }
             }
         )
         else -> listOf(
             async {
-                section("Checks") {
+                section(ctx, ctx.getString(R.string.net_nd_checks_tile)) {
                     ModSection(
-                        "Checks",
+                        ctx.getString(R.string.net_nd_checks_tile),
                         rows = node.checks.list().map { c ->
                             val st = c.state
-                            ModRow(c.name ?: "–", st?.lastCheckAt.ago()?.let { "checked $it" }, (st?.state?.value?.replaceFirstChar { ch -> ch.uppercase() } ?: "–") to stateColor(st?.state))
+                            ModRow(c.name ?: "–", st?.lastCheckAt.ago()?.let { ctx.getString(R.string.net_mod_checked, it) }, (st?.state?.value?.replaceFirstChar { ch -> ch.uppercase() } ?: "–") to stateColor(st?.state))
                         },
-                        empty = "No checks."
+                        empty = ctx.getString(R.string.net_mod_no_checks)
                     )
                 }
             }
@@ -305,7 +307,7 @@ fun NodeModuleView(navController: NavHostController, mainPadding: PaddingValues)
         refreshing = true
         scope.launch {
             try {
-                sections = loadModule(localNodeClient(url, key), m)
+                sections = loadModule(ctx, localNodeClient(url, key), m)
             } finally {
                 refreshing = false
             }
@@ -313,11 +315,11 @@ fun NodeModuleView(navController: NavHostController, mainPadding: PaddingValues)
     }
     LaunchedEffect(config, module) { load() }
 
-    ScreenScaffold(title = module?.let { moduleLabel(it) } ?: "Module", navController = navController, mainPadding = mainPadding) {
+    ScreenScaffold(title = module?.let { moduleLabel(it) } ?: stringResource(R.string.net_mod_module), navController = navController, mainPadding = mainPadding) {
         val list = sections
         when {
-            module == null || moduleLabel(module) == null -> EmptyState("Module details are not available.")
-            config == null -> EmptyState("No direct connection to this node.")
+            module == null || moduleLabel(module) == null -> EmptyState(stringResource(R.string.net_mod_unavailable))
+            config == null -> EmptyState(stringResource(R.string.net_no_direct))
             else -> RefreshableList(refreshing = refreshing, onRefresh = ::load, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 (list ?: emptyList()).forEachIndexed { i, s ->
                     item(key = "$i-${s.title}") { SectionView(s) }
@@ -348,7 +350,7 @@ private fun SectionView(s: ModSection) {
             }
         }
         else -> ListGroup(title = s.title) {
-            if (s.rows.isEmpty()) GroupText(s.empty)
+            if (s.rows.isEmpty()) GroupText(s.empty ?: stringResource(R.string.net_mod_nothing))
             s.rows.forEachIndexed { i, r ->
                 if (i > 0) GroupDivider()
                 ListRow(

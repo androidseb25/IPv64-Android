@@ -5,6 +5,9 @@ import android.content.Context
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
 
+/** Zuletzt gesehene versionCode von What's new (Int-Pref). */
+const val WHATS_NEW_SEEN = "WHATS_NEW_SEEN"
+
 class PreferencesManager {
 
     companion object {

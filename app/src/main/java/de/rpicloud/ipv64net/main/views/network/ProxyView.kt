@@ -1,5 +1,6 @@
 package de.rpicloud.ipv64net.main.views.network
 
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -22,6 +23,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -114,26 +116,21 @@ fun ProxyView(navController: NavHostController, mainPadding: PaddingValues) {
     val req = rememberRequestState()
 
     var groups by remember { mutableStateOf<List<NodeHosts>?>(null) }
-    var usage by remember { mutableStateOf<MeUsage?>(null) }
+    var statsTick by remember { mutableIntStateOf(0) }
     var refreshing by remember { mutableStateOf(false) }
-    var cloudPicker by remember { mutableStateOf<CloudCdnOverview?>(null) }
     var showNodePicker by remember { mutableStateOf(false) }
     var showEnableFlow by remember { mutableStateOf(false) }
 
     fun load(pull: Boolean = false) {
         if (pull) refreshing = true
-        req.launch(scope, spinner = if (pull || groups != null) null else "Loading...", onFinally = { refreshing = false }) {
-            // Verbrauch ist nicht kritisch: ohne ihn fehlt nur die Statistik-Karte
-            try {
-                usage = loadMe(ctx, pull).usage
-            } catch (e: IPv64Exception) {
-            }
+        req.launch(scope, spinner = if (pull || groups != null) null else ctx.getString(R.string.net_loading), onFinally = { refreshing = false }) {
+            statsTick++
             groups = coroutineScope {
                 ConnectedNodes.proxyIds.map { id ->
                     async {
                         val name = LocalNodeStore.name(ctx, id) ?: id
                         try {
-                            val node = nodeOf(ctx, id) ?: return@async NodeHosts(id, name, emptyList(), "No access saved for this node.")
+                            val node = nodeOf(ctx, id) ?: return@async NodeHosts(id, name, emptyList(), ctx.getString(R.string.net_node_no_access))
                             val hosts = node.proxy.hosts.list()
                             // CDN64-Status ist optional (Modul ohne Tunnel/Konto liefert Fehler)
                             val online = try { node.proxy.online() } catch (e: IPv64Exception) { null }
@@ -158,9 +155,7 @@ fun ProxyView(navController: NavHostController, mainPadding: PaddingValues) {
     fun startAddCdn() {
         if (req.isBusy) return
         if (groups.orEmpty().any { it.error == null }) { showEnableFlow = true; return }
-        req.launch(scope, spinner = "Loading...") {
-            cloudPicker = CloudCdnCache.get(ctx) { it.loadCloudCdn() }
-        }
+        req.message(ctx.getString(R.string.net_px_no_node_title), ctx.getString(R.string.net_px_no_node_text), R.drawable.error_24px)
     }
 
     ScreenScaffold(
@@ -176,21 +171,22 @@ fun ProxyView(navController: NavHostController, mainPadding: PaddingValues) {
                 containerColor = MaterialTheme.colorScheme.primaryContainer,
                 contentColor = MaterialTheme.colorScheme.onPrimaryContainer
             ) {
-                Icon(painter = painterResource(R.drawable.add_24px), contentDescription = "New proxy host")
+                Icon(painter = painterResource(R.drawable.add_24px), contentDescription = stringResource(R.string.net_px_new_host_cd))
             }
         }
     ) {
         RefreshableList(refreshing = refreshing, onRefresh = { load(true) }, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            item(key = "cdn_stats") { CdnStatsCard(usage, groups.orEmpty().firstNotNullOfOrNull { it.online?.quota }) }
+            // Always first (not gated on groups): inserting it above later would keep the list scrolled past it
+            if (ConnectedNodes.proxyIds.isNotEmpty()) item(key = "traffic") { ProxyTrafficGroup(ConnectedNodes.proxyIds, statsTick) }
             item(key = "cdn") {
                 ListGroup {
                     ListRow(
                         title = "CDN64",
-                        subtitle = CloudCdnCache.peek(ctx)?.let { "${it.hosts.size} domains" },
+                        subtitle = groups?.let { g -> stringResource(R.string.net_px_cdn_names, g.sumOf { it.online?.names?.size ?: 0 }) },
                         onClick = { navController.navigate(Tabs.getRoute(Tab.cdn)) }
                     )
                     GroupDivider()
-                    ListRow(title = "Add domain to CDN64", onClick = { startAddCdn() })
+                    ListRow(title = stringResource(R.string.net_px_add_domain), onClick = { startAddCdn() })
                 }
             }
             groups.orEmpty().forEach { g ->
@@ -198,9 +194,9 @@ fun ProxyView(navController: NavHostController, mainPadding: PaddingValues) {
                     ListGroup(g.name) {
                         if (g.error != null) {
                             ListRow(title = g.error, subtitleMaxLines = 3)
-                            GroupText("Check the connection under More → Nodes.")
+                            GroupText(stringResource(R.string.net_dns_check_conn))
                         }
-                        else if (g.hosts.isEmpty()) ListRow(title = "No hosts.")
+                        else if (g.hosts.isEmpty()) ListRow(title = stringResource(R.string.net_px_no_hosts))
                         g.hosts.sortedBy { it.names.minWithOrNull(String.CASE_INSENSITIVE_ORDER).orEmpty().lowercase() }.forEachIndexed { i, h ->
                             if (i > 0) GroupDivider()
                             ProxyHostRow(
@@ -221,21 +217,6 @@ fun ProxyView(navController: NavHostController, mainPadding: PaddingValues) {
         }
     }
 
-    cloudPicker?.let { cloud ->
-        CloudCdnEnableFlow(
-            exclude = cloud.hosts.map { it.fqdn.lowercase() }.toSet(),
-            onEnable = { input ->
-                cloudPicker = null
-                req.launch(scope, spinner = "Enabling CDN64...") {
-                    ipv64Retrying { IPv64Client.get(ctx).enableCloudCdn(input) }
-                    CloudCdnCache.invalidate()
-                    AccountCache.invalidate()
-                    navController.navigate(Tabs.getRoute(Tab.cdn))
-                }
-            },
-            onDismiss = { cloudPicker = null }
-        )
-    }
     if (showEnableFlow) {
         val choices = groups.orEmpty().filter { it.error == null }.flatMap { g ->
             g.hosts.filter { it.id != null && it.id !in g.cdn }
@@ -245,7 +226,7 @@ fun ProxyView(navController: NavHostController, mainPadding: PaddingValues) {
             choices,
             onEnable = { c, mode, hc ->
                 val node = nodeOf(ctx, c.nodeId)
-                if (node != null) req.launch(scope, spinner = "Enabling CDN64...", onError = { req.nodeError(it) }) {
+                if (node != null) req.launch(scope, spinner = ctx.getString(R.string.net_cdn_enabling), onError = { req.nodeError(it) }) {
                     node.enableCdn64(c.hostId, mode, hc)?.let { req.message("CDN64", it, R.drawable.error_24px) }
                     load()
                 }
@@ -254,7 +235,7 @@ fun ProxyView(navController: NavHostController, mainPadding: PaddingValues) {
         )
     }
     if (showNodePicker) {
-        ActionSheet(title = "Select node", onDismiss = { showNodePicker = false }) {
+        ActionSheet(title = stringResource(R.string.net_px_select_node), onDismiss = { showNodePicker = false }) {
             ConnectedNodes.proxyIds.forEach { id ->
                 TextButton(onClick = { showNodePicker = false; newHost(id) }, modifier = Modifier.fillMaxWidth()) { Text(LocalNodeStore.name(ctx, id) ?: id) }
             }
@@ -264,12 +245,12 @@ fun ProxyView(navController: NavHostController, mainPadding: PaddingValues) {
 }
 
 // Status wie im Node-Modul (NodeModuleView)
-private fun ProxyHost.statusChip(): Pair<String, Int> = when {
-    enabled == false -> "Disabled" to R.color.ipv64_gray
-    reach?.state == HostReachState.UP -> "Up" to R.color.ipv64_green
-    reach?.state == HostReachState.SLOW -> "Slow" to R.color.ipv64_orange
-    reach?.state == HostReachState.DOWN -> "Down" to R.color.ipv64_red
-    else -> "Enabled" to R.color.ipv64_gray
+private fun ProxyHost.statusChip(): Pair<Int, Int> = when {
+    enabled == false -> R.string.net_mod_disabled to R.color.ipv64_gray
+    reach?.state == HostReachState.UP -> R.string.net_mod_up to R.color.ipv64_green
+    reach?.state == HostReachState.SLOW -> R.string.net_mod_slow to R.color.ipv64_orange
+    reach?.state == HostReachState.DOWN -> R.string.net_mod_down to R.color.ipv64_red
+    else -> R.string.net_mod_enabled to R.color.ipv64_gray
 }
 
 private fun ProxyHost.subtitle(): String {
@@ -281,14 +262,15 @@ internal fun ProxyHost.sortedNames(): String =
     names.sortedWith(String.CASE_INSENSITIVE_ORDER).joinToString().ifBlank { id?.let { "#$it" } ?: "–" }
 
 // SSL-Chip: Text + Farbe (grün, orange < 14 Tage, rot abgelaufen/fehlt)
+@Composable
 private fun ProxyHost.sslChip(): Pair<String, Int>? {
     val c = certificate ?: return null
     return when (c.state) {
         HostCertificateState.OK, HostCertificateState.SOON ->
-            "SSL ${c.daysLeft?.let { "$it days" } ?: "ok"}" to
+            (c.daysLeft?.let { stringResource(R.string.net_px_ssl_days, it) } ?: stringResource(R.string.net_px_ssl_ok)) to
                 if (c.state == HostCertificateState.SOON || (c.daysLeft ?: 99) < 14) R.color.ipv64_orange else R.color.ipv64_green
-        HostCertificateState.EXPIRED -> "SSL expired" to R.color.ipv64_red
-        HostCertificateState.MISSING -> "SSL missing" to R.color.ipv64_red
+        HostCertificateState.EXPIRED -> stringResource(R.string.net_px_ssl_expired) to R.color.ipv64_red
+        HostCertificateState.MISSING -> stringResource(R.string.net_px_ssl_missing) to R.color.ipv64_red
         HostCertificateState.HTTP -> "HTTP" to R.color.ipv64_gray
         null -> null
     }
@@ -300,7 +282,7 @@ private fun ProxyHost.sslChip(): Pair<String, Int>? {
 private fun ProxyHostRow(h: ProxyHost, cdn: CDNOnlineName?, edges: List<CDNOnlineEdge>, onClick: (() -> Unit)?) {
     val gray = colorResource(R.color.ipv64_gray)
     val (txt, col) = h.statusChip()
-    val reach = txt + (h.reach?.ms?.let { " · $it ms" } ?: "")
+    val reach = stringResource(txt) + (h.reach?.ms?.let { " · $it ms" } ?: "")
     val up = edges.count { it.connected == true }
     val click = if (onClick == null) Modifier else Modifier.clickable(onClick = onClick)
     Column(
@@ -324,22 +306,22 @@ private fun ProxyHostRow(h: ProxyHost, cdn: CDNOnlineName?, edges: List<CDNOnlin
             StatusChip(reach, colorResource(col))
             h.sslChip()?.let { (t, c) -> StatusChip(t, colorResource(c)) }
             if (cdn != null) StatusChip(
-                "CDN64 · ${cdnModeShort(cdn.mode)}" + if (edges.isNotEmpty()) " · $up/${edges.size} servers" else "",
+                "CDN64 · ${cdnModeShort(cdn.mode)}" + if (edges.isNotEmpty()) stringResource(R.string.net_px_servers, up, edges.size) else "",
                 colorResource(if (edges.isNotEmpty() && up == 0) R.color.ipv64_red else R.color.ipv64_green)
             )
-            if ((h.accessListId ?: 0) > 0) StatusChip("Restricted", gray)
+            if ((h.accessListId ?: 0) > 0) StatusChip(stringResource(R.string.net_px_restricted), gray)
             if (onClick == null) {
                 listOfNotNull(
                     "WS".takeIf { h.websockets == true }, "Exploits".takeIf { h.blockExploits == true },
-                    "Cache".takeIf { h.cacheAssets == true }, "HTTPS forced".takeIf { h.forceSsl == true },
+                    "Cache".takeIf { h.cacheAssets == true }, stringResource(R.string.net_px_https_forced).takeIf { h.forceSsl == true },
                     "H2".takeIf { h.http2 == true }, "H3".takeIf { h.http3 == true }, "HSTS".takeIf { h.hsts == true }
                 ).forEach { StatusChip(it, gray) }
             }
         }
         h.stats?.takeIf { it.requests != null }?.let {
             Text(
-                "${it.requests} requests" + (it.errors?.takeIf { e -> e > 0 }?.let { e -> " · $e errors" } ?: "") +
-                    (it.blocked?.takeIf { b -> b > 0 }?.let { b -> " · $b blocked" } ?: ""),
+                stringResource(R.string.net_px_requests, it.requests.toString()) + (it.errors?.takeIf { e -> e > 0 }?.let { e -> stringResource(R.string.net_px_errors, e.toInt()) } ?: "") +
+                    (it.blocked?.takeIf { b -> b > 0 }?.let { b -> stringResource(R.string.net_px_blocked, b.toInt()) } ?: ""),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
@@ -422,7 +404,7 @@ fun ProxyHostEditView(navController: NavHostController, mainPadding: PaddingValu
     fun run(spinner: String, block: suspend (Node64) -> Unit) {
         val node = nodeOf(ctx, nodeId)
         if (node == null) {
-            req.message("No access", "No access saved for this node.", R.drawable.error_24px)
+            req.message(ctx.getString(R.string.net_px_no_access), ctx.getString(R.string.net_node_no_access), R.drawable.error_24px)
             return
         }
         req.launch(scope, spinner = spinner, onError = { req.nodeError(it) }) { block(node) }
@@ -435,7 +417,7 @@ fun ProxyHostEditView(navController: NavHostController, mainPadding: PaddingValu
         if (hostId != null) try { cdnName = node.proxy.online().names.firstOrNull { it.hostId == hostId } } catch (e: IPv64Exception) { }
     }
 
-    fun load() = run("Loading...") {
+    fun load() = run(ctx.getString(R.string.net_loading)) {
         if (!create) fill(it.proxy.hosts.get(hostId!!))
         loadChoices(it)
     }
@@ -451,14 +433,14 @@ fun ProxyHostEditView(navController: NavHostController, mainPadding: PaddingValu
         val nameList = names.split('\n', ',').map { it.trim() }.filter { it.isNotEmpty() }
         val p = port.trim().toIntOrNull()
         error = when {
-            nameList.isEmpty() -> "Enter at least one domain name."
-            isProxy && host.isBlank() -> "Enter the target host."
-            isProxy && (p == null || p !in 1..65535) -> "The port must be between 1 and 65535."
-            isRedirect && redirectTarget.isBlank() -> "Enter the redirect target."
+            nameList.isEmpty() -> ctx.getString(R.string.net_px_err_names)
+            isProxy && host.isBlank() -> ctx.getString(R.string.net_px_err_host)
+            isProxy && (p == null || p !in 1..65535) -> ctx.getString(R.string.net_px_err_port)
+            isRedirect && redirectTarget.isBlank() -> ctx.getString(R.string.net_px_err_redirect)
             else -> null
         }
         // Save sitzt oben, der Fehlertext unten im Formular: zusätzlich als Meldung zeigen
-        error?.let { req.message("Check your input", it, R.drawable.warning_24px); return }
+        error?.let { req.message(ctx.getString(R.string.net_px_check_input), it, R.drawable.warning_24px); return }
         val input = if (editable) ProxyHostInput(
             names = nameList,
             enabled = if (create) enabled else null, kind = if (create) kind else null,
@@ -473,7 +455,7 @@ fun ProxyHostEditView(navController: NavHostController, mainPadding: PaddingValu
             forceSsl = forceSsl, http2 = http2, http3 = http3, hsts = hsts, hstsSubdomains = hstsSub,
             minTls = minTls, accessListId = accessListId, certId = certId
         ) else ProxyHostInput(names = nameList)
-        run("Saving...") {
+        run(ctx.getString(R.string.net_px_saving)) {
             if (create) it.proxy.hosts.create(input) else it.proxy.hosts.update(hostId!!, input)
             navController.popBackStack()
         }
@@ -485,10 +467,10 @@ fun ProxyHostEditView(navController: NavHostController, mainPadding: PaddingValu
         title = Tabs.getLabel(Tab.proxy_host_edit), navController = navController, mainPadding = mainPadding,
         actions = {
             if (!create) IconButton(onClick = { confirmDelete = true }, enabled = !req.isBusy && loaded != null) {
-                Icon(painterResource(R.drawable.delete_24px), contentDescription = "Delete")
+                Icon(painterResource(R.drawable.delete_24px), contentDescription = stringResource(R.string.net_delete))
             }
             IconButton(onClick = { save() }, enabled = canSave) {
-                Icon(painterResource(R.drawable.save_24px), contentDescription = if (create) "Create" else "Save")
+                Icon(painterResource(R.drawable.save_24px), contentDescription = if (create) stringResource(R.string.net_px_create) else stringResource(R.string.net_save))
             }
         }
     ) {
@@ -503,17 +485,17 @@ fun ProxyHostEditView(navController: NavHostController, mainPadding: PaddingValu
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     val on = l.enabled != false
                     ActionTile(
-                        if (on) R.drawable.pause_24px else R.drawable.play_arrow_24px, if (on) "Disable" else "Enable",
-                        { run(if (on) "Disabling..." else "Enabling...") { loaded = if (on) it.proxy.hosts.disable(hostId!!) else it.proxy.hosts.enable(hostId!!) } },
+                        if (on) R.drawable.pause_24px else R.drawable.play_arrow_24px, if (on) stringResource(R.string.net_disable) else stringResource(R.string.net_enable),
+                        { run(if (on) ctx.getString(R.string.net_px_disabling) else ctx.getString(R.string.net_px_enabling)) { loaded = if (on) it.proxy.hosts.disable(hostId!!) else it.proxy.hosts.enable(hostId!!) } },
                         Modifier.weight(1f), enabled = !req.isBusy
                     )
                     val inCdn = cdnName != null
                     ActionTile(
-                        if (inCdn) R.drawable.cloud_off_24px else R.drawable.cloud_24px, if (inCdn) "Disable CDN64" else "Enable CDN64",
+                        if (inCdn) R.drawable.cloud_off_24px else R.drawable.cloud_24px, if (inCdn) stringResource(R.string.net_px_disable_cdn) else stringResource(R.string.net_px_enable_cdn),
                         {
                             // Einschalten fragt erst den Modus ab
                             if (!inCdn) showMode = true
-                            else run("Disabling CDN64...") { node ->
+                            else run(ctx.getString(R.string.net_px_disabling_cdn)) { node ->
                                 node.proxy.hosts.disableOnline(hostId!!)
                                 cdnName = node.proxy.online().names.firstOrNull { it.hostId == hostId }
                             }
@@ -522,50 +504,50 @@ fun ProxyHostEditView(navController: NavHostController, mainPadding: PaddingValu
                     )
                 }
             }
-            FormSection("Host") {
-                if (create) FormDropdown("Type", kind, listOf(ProxyHostKind.PROXY, ProxyHostKind.REDIRECT), { if (it == ProxyHostKind.PROXY) "Proxy" else "Redirect" }, { kind = it })
-                FormTextField("Domain names", names, { names = it; error = null }, singleLine = false, minLines = 2, supporting = "One per line")
-                if (create) FormSwitchRow("Enabled", enabled, { enabled = it })
+            FormSection(stringResource(R.string.net_px_sec_host)) {
+                if (create) FormDropdown(stringResource(R.string.net_px_type), kind, listOf(ProxyHostKind.PROXY, ProxyHostKind.REDIRECT), { if (it == ProxyHostKind.PROXY) ctx.getString(R.string.net_px_type_proxy) else ctx.getString(R.string.net_px_type_redirect) }, { kind = it })
+                FormTextField(stringResource(R.string.net_px_domain_names), names, { names = it; error = null }, singleLine = false, minLines = 2, supporting = stringResource(R.string.net_px_one_per_line))
+                if (create) FormSwitchRow(stringResource(R.string.net_px_enabled), enabled, { enabled = it })
             }
-            if (isProxy) FormSection("Target") {
-                FormDropdown("Scheme", scheme, ProxyScheme.entries, { it.value }, { scheme = it })
-                FormTextField("Target host", host, { host = it; error = null }, placeholder = "192.168.1.10")
-                FormTextField("Target port", port, { port = it; error = null }, keyboardType = KeyboardType.Number)
+            if (isProxy) FormSection(stringResource(R.string.net_map_target)) {
+                FormDropdown(stringResource(R.string.net_px_scheme), scheme, ProxyScheme.entries, { it.value }, { scheme = it })
+                FormTextField(stringResource(R.string.net_px_target_host), host, { host = it; error = null }, placeholder = "192.168.1.10")
+                FormTextField(stringResource(R.string.net_px_target_port), port, { port = it; error = null }, keyboardType = KeyboardType.Number)
             }
-            if (isRedirect) FormSection("Redirect") {
-                FormTextField("Redirect target", redirectTarget, { redirectTarget = it; error = null }, placeholder = "example.com/path", supporting = "domain[:port][/path]")
-                FormDropdown("Redirect scheme", redirectScheme, RedirectScheme.entries, { it.value }, { redirectScheme = it })
-                FormDropdown("Redirect code", redirectCode, listOf(300, 301, 302, 303, 307, 308), { it.toString() }, { redirectCode = it })
-                FormSwitchRow("Preserve path", preservePath, { preservePath = it })
+            if (isRedirect) FormSection(stringResource(R.string.net_px_sec_redirect)) {
+                FormTextField(stringResource(R.string.net_px_redirect_target), redirectTarget, { redirectTarget = it; error = null }, placeholder = "example.com/path", supporting = "domain[:port][/path]")
+                FormDropdown(stringResource(R.string.net_px_redirect_scheme), redirectScheme, RedirectScheme.entries, { it.value }, { redirectScheme = it })
+                FormDropdown(stringResource(R.string.net_px_redirect_code), redirectCode, listOf(300, 301, 302, 303, 307, 308), { it.toString() }, { redirectCode = it })
+                FormSwitchRow(stringResource(R.string.net_px_preserve_path), preservePath, { preservePath = it })
             }
-            if (editable) FormSection("Options") {
-                FormSwitchRow("Force HTTPS", forceSsl, { forceSsl = it })
+            if (editable) FormSection(stringResource(R.string.net_px_sec_options)) {
+                FormSwitchRow(stringResource(R.string.net_px_force_https), forceSsl, { forceSsl = it })
                 if (isProxy) {
-                    FormSwitchRow("WebSockets", websockets, { websockets = it })
-                    FormSwitchRow("Block exploits", blockExploits, { blockExploits = it })
-                    FormSwitchRow("Cache assets", cacheAssets, { cacheAssets = it })
+                    FormSwitchRow(stringResource(R.string.net_px_websockets), websockets, { websockets = it })
+                    FormSwitchRow(stringResource(R.string.net_px_block_exploits), blockExploits, { blockExploits = it })
+                    FormSwitchRow(stringResource(R.string.net_px_cache_assets), cacheAssets, { cacheAssets = it })
                 }
             }
             if (editable) {
-                FormAccordion("Advanced", advanced, { advanced = !advanced }) {
+                FormAccordion(stringResource(R.string.net_px_advanced), advanced, { advanced = !advanced }) {
                     FormSwitchRow("HTTP/2", http2, { http2 = it })
                     FormSwitchRow("HTTP/3", http3, { http3 = it })
                     FormSwitchRow("HSTS", hsts, { hsts = it })
-                    if (hsts) FormSwitchRow("HSTS for subdomains", hstsSub, { hstsSub = it })
+                    if (hsts) FormSwitchRow(stringResource(R.string.net_px_hsts_sub), hstsSub, { hstsSub = it })
                     FormDropdown(
-                        "Minimum TLS", minTls,
+                        stringResource(R.string.net_px_min_tls), minTls,
                         // null wird beim Speichern weggelassen und ließe einen gesetzten Wert unverändert: dann kein "Default"
                         (if (loaded?.minTls == null) listOf(null) else emptyList()) + MinTlsVersion.entries,
-                        { it?.value ?: "Default" }, { minTls = it }
+                        { it?.value ?: ctx.getString(R.string.net_px_default) }, { minTls = it }
                     )
-                    if (isProxy) FormSwitchRow("Verify target certificate", verifyTarget, { verifyTarget = it }, supporting = "For https targets")
+                    if (isProxy) FormSwitchRow(stringResource(R.string.net_px_verify), verifyTarget, { verifyTarget = it }, supporting = stringResource(R.string.net_px_https_targets))
                     FormDropdown(
-                        "Access list", accessListId, listOf(0L) + accessLists.keys.filter { it != 0L },
-                        { accessLists[it] ?: if (it == 0L) "None (public)" else "#$it" }, { accessListId = it }
+                        stringResource(R.string.net_px_access_list), accessListId, listOf(0L) + accessLists.keys.filter { it != 0L },
+                        { accessLists[it] ?: if (it == 0L) ctx.getString(R.string.net_px_none_public) else "#$it" }, { accessListId = it }
                     )
                     FormDropdown(
-                        "Certificate", certId, listOf(0L, -1L) + certs.keys.filter { it > 0 },
-                        { certs[it] ?: when (it) { 0L -> "Automatic (matching name)"; -1L -> "None (HTTP only)"; else -> "#$it" } }, { certId = it }
+                        stringResource(R.string.net_px_certificate), certId, listOf(0L, -1L) + certs.keys.filter { it > 0 },
+                        { certs[it] ?: when (it) { 0L -> ctx.getString(R.string.net_px_cert_auto); -1L -> ctx.getString(R.string.net_px_cert_none); else -> "#$it" } }, { certId = it }
                     )
                 }
             }
@@ -578,7 +560,7 @@ fun ProxyHostEditView(navController: NavHostController, mainPadding: PaddingValu
             hostLabel = names.lines().firstOrNull(),
             onConfirm = { mode, hc ->
                 showMode = false
-                run("Enabling CDN64...") { node ->
+                run(ctx.getString(R.string.net_cdn_enabling)) { node ->
                     node.enableCdn64(hostId!!, mode, hc)?.let { req.message("CDN64", it, R.drawable.error_24px) }
                     cdnName = node.proxy.online().names.firstOrNull { it.hostId == hostId }
                 }
@@ -588,13 +570,13 @@ fun ProxyHostEditView(navController: NavHostController, mainPadding: PaddingValu
     }
     if (confirmDelete) {
         ConfirmDialog(
-            title = "Delete proxy host?",
-            text = "${names.lines().firstOrNull().orEmpty()} will be removed from the node.",
-            confirmLabel = "Delete",
+            title = stringResource(R.string.net_px_delete_title),
+            text = stringResource(R.string.net_px_delete_text, names.lines().firstOrNull().orEmpty()),
+            confirmLabel = stringResource(R.string.net_delete),
             destructive = true,
             onConfirm = {
                 confirmDelete = false
-                run("Deleting...") {
+                run(ctx.getString(R.string.net_px_deleting)) {
                     it.proxy.hosts.delete(hostId!!)
                     navController.popBackStack()
                 }

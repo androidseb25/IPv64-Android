@@ -1,6 +1,7 @@
 package de.rpicloud.ipv64net.main.views
 
 import de.rpicloud.ipv64net.main.views.common.groupedRows
+import androidx.compose.ui.res.stringResource
 import android.os.SystemClock
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -120,7 +121,7 @@ fun DomainView(navController: NavHostController, mainPadding: PaddingValues) {
         if (pull) refreshing = true
         req.launch(
             scope,
-            spinner = if (pull) null else "Loading...",
+            spinner = if (pull) null else ctx.getString(R.string.dom_loading),
             retry = { getDomains() },
             onFinally = { refreshing = false }
         ) {
@@ -158,7 +159,7 @@ fun DomainView(navController: NavHostController, mainPadding: PaddingValues) {
                 FloatingActionButton(onClick = { showNew = true }) {
                     Icon(
                         painter = painterResource(id = R.drawable.domain_add_24px),
-                        contentDescription = "New domain"
+                        contentDescription = stringResource(R.string.dom_new_domain)
                     )
                 }
             }
@@ -183,8 +184,8 @@ fun DomainView(navController: NavHostController, mainPadding: PaddingValues) {
             if (loaded && visible.isEmpty()) {
                 item(key = "empty") {
                     EmptyState(
-                        if (domains.isEmpty()) "No domains yet." else "No domains of this kind.",
-                        actionLabel = if (domains.isEmpty()) "New domain" else null,
+                        if (domains.isEmpty()) stringResource(R.string.dom_no_domains_yet) else stringResource(R.string.dom_no_domains_kind),
+                        actionLabel = if (domains.isEmpty()) stringResource(R.string.dom_new_domain) else null,
                         onAction = { showNew = true }
                     )
                 }

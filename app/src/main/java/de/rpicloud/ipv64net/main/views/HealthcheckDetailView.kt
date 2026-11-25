@@ -1,6 +1,7 @@
 package de.rpicloud.ipv64net.main.views
 
 import de.rpicloud.ipv64net.main.views.common.GroupText
+import androidx.compose.ui.res.stringResource
 import de.rpicloud.ipv64net.main.views.common.groupedRows
 import de.rpicloud.ipv64net.main.views.common.spacedItem
 import android.content.ClipData
@@ -250,12 +251,12 @@ fun HealthcheckDetailView(navController: NavHostController, mainPadding: Padding
                 val nodeId = result.nodeId
                 val commandId = result.commandId
                 if (result.queued == false || nodeId == null || commandId == null) {
-                    snackbarHost.showSnackbar(if (result.queued == false) "Run not queued" else "Run queued")
+                    snackbarHost.showSnackbar(ctx.getString(if (result.queued == false) R.string.dom_hc_run_not_queued else R.string.dom_hc_run_queued))
                 } else {
                     // Node-Check: auf das Ergebnis der Node warten (Snackbar bleibt bis dahin stehen)
                     val waiting = launch {
                         snackbarHost.showSnackbar(
-                            "Waiting for node ${detail?.nodeName ?: ""}…",
+                            ctx.getString(R.string.dom_hc_waiting_node, detail?.nodeName ?: ""),
                             duration = SnackbarDuration.Indefinite
                         )
                     }
@@ -267,14 +268,14 @@ fun HealthcheckDetailView(navController: NavHostController, mainPadding: Padding
                         nodeRunActive = false
                     }
                     if (finished == null) {
-                        snackbarHost.showSnackbar("Node has not reported back yet")
+                        snackbarHost.showSnackbar(ctx.getString(R.string.dom_hc_node_no_report))
                     } else {
                         // Erst neu laden, dann melden: showSnackbar wartet bis zum Ausblenden
                         Hc2CheckListCache.invalidate()
                         load()
                         val output = finished.output.outputText()?.let { "\n$it" }.orEmpty()
                         snackbarHost.showSnackbar(
-                            (if (finished.ok == false) "Run failed" else "Run finished: OK") + output
+                            ctx.getString(if (finished.ok == false) R.string.dom_hc_run_failed else R.string.dom_hc_run_ok) + output
                         )
                     }
                 }
@@ -317,7 +318,7 @@ fun HealthcheckDetailView(navController: NavHostController, mainPadding: Padding
             val requestedRange = statsRange
             statsCache[requestedRange] = ipv64Retrying { ipv64.hc2.checks.stats(token, requestedRange) }
         } catch (e: IPv64Exception) {
-            statsError = e.toError().text.ifBlank { "Statistics could not be loaded" }
+            statsError = e.toError().text.ifBlank { ctx.getString(R.string.dom_hc_stats_failed) }
         } finally {
             statsLoading = false
         }
@@ -332,7 +333,7 @@ fun HealthcheckDetailView(navController: NavHostController, mainPadding: Padding
             val ipv64 = IPv64Client.get(ctx)
             incidents = ipv64Retrying { ipv64.hc2.checks.incidents(token, limit = INCIDENTS_LIMIT) }
         } catch (e: IPv64Exception) {
-            incidentsError = e.toError().text.ifBlank { "Incidents could not be loaded" }
+            incidentsError = e.toError().text.ifBlank { ctx.getString(R.string.dom_hc_incidents_failed) }
         } finally {
             incidentsLoading = false
         }
@@ -348,13 +349,13 @@ fun HealthcheckDetailView(navController: NavHostController, mainPadding: Padding
             TopAppBar(
                 navigationIcon = {
                     IconButton(onClick = { navController.popBackStack() }) {
-                        Icon(painter = painterResource(id = R.drawable.arrow_back_24px), contentDescription = "Back")
+                        Icon(painter = painterResource(id = R.drawable.arrow_back_24px), contentDescription = stringResource(R.string.dom_back))
                     }
                 },
-                title = { Text(detail?.name ?: "Healthcheck", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                title = { Text(detail?.name ?: stringResource(R.string.dom_hc_title), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 actions = {
                     IconButton(onClick = { load() }) {
-                        Icon(painter = painterResource(id = R.drawable.refresh_24px), contentDescription = "Refresh")
+                        Icon(painter = painterResource(id = R.drawable.refresh_24px), contentDescription = stringResource(R.string.dom_refresh))
                     }
                     IconButton(
                         enabled = detail?.type != null, // unbekannter Typ (z. B. alter Docker-Check) würde als HTTP bearbeitet
@@ -365,10 +366,10 @@ fun HealthcheckDetailView(navController: NavHostController, mainPadding: Padding
                             navController.navigate(Tabs.getRoute(Tab.healthcheck_edit))
                         }
                     ) {
-                        Icon(painter = painterResource(id = R.drawable.edit_24px), contentDescription = "Edit")
+                        Icon(painter = painterResource(id = R.drawable.edit_24px), contentDescription = stringResource(R.string.dom_edit))
                     }
                     IconButton(enabled = detail != null, onClick = { showDeleteDialog = true }) {
-                        Icon(painter = painterResource(id = R.drawable.delete_24px), contentDescription = "Delete")
+                        Icon(painter = painterResource(id = R.drawable.delete_24px), contentDescription = stringResource(R.string.dom_delete))
                     }
                 },
                 modifier = Modifier.statusBarsPadding()
@@ -391,13 +392,13 @@ fun HealthcheckDetailView(navController: NavHostController, mainPadding: Padding
             if (d != null) {
                 if (measurements.isNotEmpty()) {
                     spacedItem {
-                        ListGroup("Recent checks") {
+                        ListGroup(stringResource(R.string.dom_hc_recent_checks)) {
                             Box(Modifier.padding(16.dp)) { HealthcheckMeasurementsBar(measurements) }
                         }
                     }
                 } else if (events.isNotEmpty()) {
                     spacedItem {
-                        ListGroup("Recent events") {
+                        ListGroup(stringResource(R.string.dom_hc_recent_events)) {
                             Box(Modifier.padding(16.dp)) { HealthcheckEventsBar(events) }
                         }
                     }
@@ -407,14 +408,14 @@ fun HealthcheckDetailView(navController: NavHostController, mainPadding: Padding
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         ActionTile(
                             if (d.paused == true) R.drawable.play_arrow_24px else R.drawable.pause_24px,
-                            if (d.paused == true) "Resume" else "Pause",
+                            if (d.paused == true) stringResource(R.string.dom_hc_resume) else stringResource(R.string.dom_hc_pause),
                             { pauseResume() }, Modifier.weight(1f)
                         )
-                        ActionTile(R.drawable.refresh_24px, "Run now", { runNow() }, Modifier.weight(1f), enabled = !nodeRunActive)
+                        ActionTile(R.drawable.refresh_24px, stringResource(R.string.dom_hc_run_now), { runNow() }, Modifier.weight(1f), enabled = !nodeRunActive)
                         if (d.type in listOf(Hc2CheckType.HTTP, Hc2CheckType.KEYWORD, Hc2CheckType.JSON) &&
                             d.target?.startsWith("http", ignoreCase = true) == true
                         ) {
-                            ActionTile(R.drawable.open_in_new_24px, "Open in browser", {
+                            ActionTile(R.drawable.open_in_new_24px, stringResource(R.string.dom_hc_open_browser), {
                                 try {
                                     ctx.startActivity(
                                         Intent(Intent.ACTION_VIEW, d.target.orEmpty().toUri())
@@ -427,7 +428,7 @@ fun HealthcheckDetailView(navController: NavHostController, mainPadding: Padding
                     }
                 }
                 spacedItem {
-                    ExpandableListGroup("Statistics", statsExpanded, { statsExpanded = !statsExpanded }) {
+                    ExpandableListGroup(stringResource(R.string.dom_hc_statistics), statsExpanded, { statsExpanded = !statsExpanded }) {
                         HealthcheckStatsView(
                             range = statsRange,
                             onRangeChange = { statsRange = it },
@@ -438,11 +439,11 @@ fun HealthcheckDetailView(navController: NavHostController, mainPadding: Padding
                     }
                 }
                 spacedItem {
-                    ExpandableListGroup("Incidents", incidentsExpanded, { incidentsExpanded = !incidentsExpanded }) {
+                    ExpandableListGroup(stringResource(R.string.dom_hc_incidents), incidentsExpanded, { incidentsExpanded = !incidentsExpanded }) {
                         when {
-                            incidentsLoading -> ListRow("Loading...")
+                            incidentsLoading -> ListRow(stringResource(R.string.dom_loading))
                             incidentsError != null -> GroupText(incidentsError.orEmpty(), error = true)
-                            incidents.isNullOrEmpty() -> ListRow("No incidents")
+                            incidents.isNullOrEmpty() -> ListRow(stringResource(R.string.dom_hc_no_incidents))
                             else -> incidents.orEmpty().forEachIndexed { i, inc ->
                                 if (i > 0) GroupDivider()
                                 HealthcheckIncidentItemView(inc)
@@ -456,11 +457,11 @@ fun HealthcheckDetailView(navController: NavHostController, mainPadding: Padding
                         events,
                         key = { ev -> "ev-" + (ev.id ?: ev) },
                         headerKey = "events",
-                        header = { ExpandableGroupRow("Events", true, toggleEvents) }
+                        header = { ExpandableGroupRow(stringResource(R.string.dom_hc_events), true, toggleEvents) }
                     ) { HealthcheckEventItemView(it) }
                 } else {
                     spacedItem(key = "group_first_events") {
-                        ExpandableListGroup("Events", eventsExpanded, toggleEvents) { ListRow("No events") }
+                        ExpandableListGroup(stringResource(R.string.dom_hc_events), eventsExpanded, toggleEvents) { ListRow(stringResource(R.string.dom_hc_no_events)) }
                     }
                 }
                 if (eventsExpanded && nextBefore != null) {
@@ -470,21 +471,21 @@ fun HealthcheckDetailView(navController: NavHostController, mainPadding: Padding
                             enabled = !moreEventsLoading,
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            Text(if (moreEventsLoading) "Loading..." else "Load more")
+                            Text(if (moreEventsLoading) stringResource(R.string.dom_loading) else stringResource(R.string.dom_hc_load_more))
                         }
                     }
                 }
                 if (d.sources.isNotEmpty()) {
                     spacedItem {
-                        ExpandableListGroup("Measuring points", sourcesExpanded, { sourcesExpanded = !sourcesExpanded }) {
+                        ExpandableListGroup(stringResource(R.string.dom_hc_measuring_points), sourcesExpanded, { sourcesExpanded = !sourcesExpanded }) {
                             d.sources.forEachIndexed { i, s ->
                                 if (i > 0) GroupDivider()
                                 val st = Hc2StateUi.from(s.state)
                                 val parts = listOfNotNull(
                                     s.lastLatencyMs?.formatLatency(),
-                                    s.lastCheckAt?.let { "checked ${it.formatRelative()}" },
-                                    s.consecutiveFail?.takeIf { it > 0 }?.let { "$it failed in a row" },
-                                    s.consecutiveOk?.takeIf { it > 0 }?.let { "$it ok in a row" }
+                                    s.lastCheckAt?.let { stringResource(R.string.dom_hc_src_checked, it.formatRelative()) },
+                                    s.consecutiveFail?.takeIf { it > 0 }?.let { stringResource(R.string.dom_hc_src_failed_row, it) },
+                                    s.consecutiveOk?.takeIf { it > 0 }?.let { stringResource(R.string.dom_hc_src_ok_row, it) }
                                 )
                                 val msg = s.lastMessage?.takeIf { it.isNotBlank() } ?: s.lastReason?.takeIf { it.isNotBlank() }
                                 ListRow(
@@ -521,14 +522,14 @@ fun HealthcheckDetailView(navController: NavHostController, mainPadding: Padding
     }
 
     if (showLoadingDialog) {
-        SpinnerDialog(spinnerText = "Loading...")
+        SpinnerDialog(spinnerText = stringResource(R.string.dom_loading))
     }
 
     if (showDeleteDialog) {
         ConfirmDialog(
-            title = "Delete healthcheck",
-            text = "Delete \"${detail?.name.orEmpty()}\" and its history permanently?",
-            confirmLabel = "Delete",
+            title = stringResource(R.string.dom_hc_delete),
+            text = stringResource(R.string.dom_hc_delete_text, detail?.name.orEmpty()),
+            confirmLabel = stringResource(R.string.dom_delete),
             destructive = true,
             onConfirm = { showDeleteDialog = false; deleteCheck() },
             onDismiss = { showDeleteDialog = false }
@@ -560,21 +561,21 @@ fun HealthcheckDetailView(navController: NavHostController, mainPadding: Padding
 @Composable
 private fun StatusFacts(d: Hc2CheckDetail, expanded: Boolean, onToggle: () -> Unit) {
     val st = d.state
-    ExpandableListGroup("Status", expanded, onToggle) {
+    ExpandableListGroup(stringResource(R.string.dom_hc_status), expanded, onToggle) {
         val rows = listOf(
-            InfoItem("Since", st?.since?.realOrNull()?.formatGermanTime()),
-            InfoItem("Last check", st?.lastCheckAt?.let { "${it.formatGermanTime()} (${it.formatRelative()})" }),
-            InfoItem("Last status", st?.lastStatus),
-            InfoItem("Latency", st?.lastLatencyMs?.formatLatency()),
-            InfoItem("Reason", st?.lastReason),
-            InfoItem("Message", st?.lastMessage),
-            InfoItem("Down since", st?.downSince?.realOrNull()?.formatGermanTime(), valueColor = MaterialTheme.colorScheme.error),
-            InfoItem("Last push", st?.lastPushAt?.let { "${it.formatGermanTime()} (${it.formatRelative()})" }),
-            InfoItem("Availability 24 h", d.availabilityPercent?.last24h?.formatPercent()),
-            InfoItem("Availability 30 d", d.availabilityPercent?.last30d?.formatPercent()),
-            InfoItem("Availability 1 y", d.availabilityPercent?.last1y?.formatPercent())
+            InfoItem(stringResource(R.string.dom_hc_since), st?.since?.realOrNull()?.formatGermanTime()),
+            InfoItem(stringResource(R.string.dom_hc_last_check), st?.lastCheckAt?.let { "${it.formatGermanTime()} (${it.formatRelative()})" }),
+            InfoItem(stringResource(R.string.dom_hc_last_status), st?.lastStatus),
+            InfoItem(stringResource(R.string.dom_hc_latency), st?.lastLatencyMs?.formatLatency()),
+            InfoItem(stringResource(R.string.dom_hc_reason), st?.lastReason),
+            InfoItem(stringResource(R.string.dom_hc_message), st?.lastMessage),
+            InfoItem(stringResource(R.string.dom_hc_down_since), st?.downSince?.realOrNull()?.formatGermanTime(), valueColor = MaterialTheme.colorScheme.error),
+            InfoItem(stringResource(R.string.dom_hc_last_push), st?.lastPushAt?.let { "${it.formatGermanTime()} (${it.formatRelative()})" }),
+            InfoItem(stringResource(R.string.dom_hc_avail_24h), d.availabilityPercent?.last24h?.formatPercent()),
+            InfoItem(stringResource(R.string.dom_hc_avail_30d), d.availabilityPercent?.last30d?.formatPercent()),
+            InfoItem(stringResource(R.string.dom_hc_avail_1y), d.availabilityPercent?.last1y?.formatPercent())
         ).filter { !it.value.isNullOrBlank() }
-        if (rows.isEmpty()) GroupText("No status yet") else InfoRows(rows)
+        if (rows.isEmpty()) GroupText(stringResource(R.string.dom_hc_no_status)) else InfoRows(rows)
     }
 }
 
@@ -588,13 +589,16 @@ private fun PushCard(
     onCopied: () -> Unit
 ) {
     val push = d.push ?: return
+    val pushUrlLabel = stringResource(R.string.dom_hc_push_url)
+    val hubUrlLabel = stringResource(R.string.dom_hc_hub_url)
+    val nodePathLabel = stringResource(R.string.dom_hc_node_path)
     val entries = listOfNotNull(
-        push.url?.takeIf { it.isNotBlank() }?.let { "Push URL" to it },
-        push.hubUrl?.takeIf { it.isNotBlank() }?.let { "Hub URL" to it },
-        push.nodePath?.takeIf { it.isNotBlank() }?.let { "Node path" to it }
+        push.url?.takeIf { it.isNotBlank() }?.let { pushUrlLabel to it },
+        push.hubUrl?.takeIf { it.isNotBlank() }?.let { hubUrlLabel to it },
+        push.nodePath?.takeIf { it.isNotBlank() }?.let { nodePathLabel to it }
     )
     if (entries.isEmpty()) return
-    ExpandableListGroup("Push endpoints", expanded, onToggle) {
+    ExpandableListGroup(stringResource(R.string.dom_hc_push_endpoints), expanded, onToggle) {
         entries.forEachIndexed { i, (label, value) ->
             if (i > 0) GroupDivider()
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -612,7 +616,7 @@ private fun PushCard(
                         onCopied()
                     }) {
                         Icon(painterResource(R.drawable.content_copy_24px), null, Modifier.size(18.dp))
-                        Text(" Copy")
+                        Text(" " + stringResource(R.string.dom_copy))
                     }
                     OutlinedButton(onClick = {
                         val send = Intent(Intent.ACTION_SEND).apply {
@@ -622,7 +626,7 @@ private fun PushCard(
                         ctx.startActivity(Intent.createChooser(send, label).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                     }) {
                         Icon(painterResource(R.drawable.send_24px), null, Modifier.size(18.dp))
-                        Text(" Share")
+                        Text(" " + stringResource(R.string.dom_share))
                     }
                 }
             }
@@ -639,43 +643,45 @@ private fun ConfigCard(
     onNode: (() -> Unit)?
 ) {
     val channelText = if (d.channels.isEmpty()) {
-        "Default channels"
+        stringResource(R.string.dom_hc_default_channels_val)
     } else {
         val known = Hc2ChannelCache.peek()?.associateBy { it.id }
         val names = d.channels.map { id -> known?.get(id)?.displayName }
-        if (names.all { it != null }) names.joinToString(", ") else "${d.channels.size} selected"
+        if (names.all { it != null }) names.joinToString(", ") else stringResource(R.string.dom_hc_n_selected, d.channels.size)
     }
     val execution = when (d.execution) {
-        Hc2Execution.LOCAL -> "Node ${d.nodeName.orEmpty()}".trim()
-        Hc2Execution.BOTH -> "Online (${d.locations.joinToString(", ")}) + node ${d.nodeName.orEmpty()}".trim()
-        Hc2Execution.ONLINE, null -> "Online" + d.locations.takeIf { it.isNotEmpty() }?.joinToString(", ", " (", ")").orEmpty()
+        Hc2Execution.LOCAL -> stringResource(R.string.dom_hc_exec_node, d.nodeName.orEmpty()).trim()
+        Hc2Execution.BOTH -> stringResource(R.string.dom_hc_exec_both, d.locations.joinToString(", "), d.nodeName.orEmpty()).trim()
+        Hc2Execution.ONLINE, null -> stringResource(R.string.dom_hc_exec_online) + d.locations.takeIf { it.isNotEmpty() }?.joinToString(", ", " (", ")").orEmpty()
     }
-    fun yn(v: Boolean?) = when (v) { true -> "Yes"; false -> "No"; null -> null }
-    ExpandableListGroup("Configuration", expanded, onToggle) {
+    val yes = stringResource(R.string.dom_yes)
+    val no = stringResource(R.string.dom_no)
+    fun yn(v: Boolean?) = when (v) { true -> yes; false -> no; null -> null }
+    ExpandableListGroup(stringResource(R.string.dom_hc_configuration), expanded, onToggle) {
         val rows = listOf(
-            InfoItem("Type", d.type.label),
-            InfoItem("Target", d.target),
-            InfoItem("Interval", d.intervalSeconds?.let { formatSeconds(it) }),
-            InfoItem("Retry interval", d.retryIntervalSeconds?.let { formatSeconds(it) }),
-            InfoItem("Retries", d.retries?.toString()),
-            InfoItem("Timeout", d.timeoutSeconds?.let { formatSeconds(it.roundToInt()) }),
-            InfoItem("Connect timeout", d.connectTimeoutSeconds?.let { formatSeconds(it.roundToInt()) }),
-            InfoItem("Stabilize", d.stabilize?.toString()),
-            InfoItem("IP mode", d.ipMode?.value),
-            InfoItem("Invert result", yn(d.invert)),
-            InfoItem("Execution", execution, onClick = onNode),
-            InfoItem("Policy", d.policy?.value?.takeIf { d.locations.size + d.nodes.size > 1 }),
-            InfoItem("Notify down", yn(d.notifyDown)),
-            InfoItem("Notify up", yn(d.notifyUp)),
-            InfoItem("Notify degraded", yn(d.notifyDegraded)),
-            InfoItem("Critical", yn(d.critical)),
-            InfoItem("Reminder", repeatMinutesLabel(d.repeatMinutes)),
-            InfoItem("Channels", channelText),
-            InfoItem("Tags", d.tags.takeIf { it.isNotEmpty() }?.joinToString(", ")),
-            InfoItem("Group", d.group),
-            InfoItem("Description", d.description),
-            InfoItem("Created", d.createdAt?.formatGermanTime()),
-            InfoItem("Updated", d.updatedAt?.formatGermanTime())
+            InfoItem(stringResource(R.string.dom_type), d.type.label),
+            InfoItem(stringResource(R.string.dom_hc_f_target), d.target),
+            InfoItem(stringResource(R.string.dom_hc_f_interval), d.intervalSeconds?.let { formatSeconds(it) }),
+            InfoItem(stringResource(R.string.dom_hc_f_retry_interval), d.retryIntervalSeconds?.let { formatSeconds(it) }),
+            InfoItem(stringResource(R.string.dom_hc_f_retries), d.retries?.toString()),
+            InfoItem(stringResource(R.string.dom_hc_f_timeout), d.timeoutSeconds?.let { formatSeconds(it.roundToInt()) }),
+            InfoItem(stringResource(R.string.dom_hc_f_connect_timeout), d.connectTimeoutSeconds?.let { formatSeconds(it.roundToInt()) }),
+            InfoItem(stringResource(R.string.dom_hc_f_stabilize), d.stabilize?.toString()),
+            InfoItem(stringResource(R.string.dom_hc_f_ip_mode), d.ipMode?.value),
+            InfoItem(stringResource(R.string.dom_hc_f_invert), yn(d.invert)),
+            InfoItem(stringResource(R.string.dom_hc_f_execution), execution, onClick = onNode),
+            InfoItem(stringResource(R.string.dom_hc_f_policy), d.policy?.value?.takeIf { d.locations.size + d.nodes.size > 1 }),
+            InfoItem(stringResource(R.string.dom_hc_f_notify_down), yn(d.notifyDown)),
+            InfoItem(stringResource(R.string.dom_hc_f_notify_up), yn(d.notifyUp)),
+            InfoItem(stringResource(R.string.dom_hc_f_notify_degraded), yn(d.notifyDegraded)),
+            InfoItem(stringResource(R.string.dom_hc_f_critical), yn(d.critical)),
+            InfoItem(stringResource(R.string.dom_hc_f_reminder), repeatMinutesLabel(d.repeatMinutes)),
+            InfoItem(stringResource(R.string.dom_hc_f_channels), channelText),
+            InfoItem(stringResource(R.string.dom_hc_f_tags), d.tags.takeIf { it.isNotEmpty() }?.joinToString(", ")),
+            InfoItem(stringResource(R.string.dom_hc_f_group), d.group),
+            InfoItem(stringResource(R.string.dom_hc_f_description), d.description),
+            InfoItem(stringResource(R.string.dom_created), d.createdAt?.formatGermanTime()),
+            InfoItem(stringResource(R.string.dom_updated), d.updatedAt?.formatGermanTime())
         ).filter { !it.value.isNullOrBlank() }
         InfoRows(rows)
     }

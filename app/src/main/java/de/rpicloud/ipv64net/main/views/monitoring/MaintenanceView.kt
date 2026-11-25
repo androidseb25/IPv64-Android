@@ -1,5 +1,6 @@
 package de.rpicloud.ipv64net.main.views.monitoring
 
+import androidx.compose.ui.res.stringResource
 import de.rpicloud.ipv64net.main.views.common.GroupGap
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.Arrangement
@@ -42,7 +43,7 @@ fun MaintenanceView(navController: NavHostController, mainPadding: PaddingValues
         if (pull) refreshing = true
         req.launch(
             scope,
-            spinner = if (pull || items != null) null else "Loading...",
+            spinner = if (pull || items != null) null else ctx.getString(R.string.mon_loading),
             retry = { load(true) },
             planGate = true,
             onFinally = { refreshing = false }
@@ -58,19 +59,20 @@ fun MaintenanceView(navController: NavHostController, mainPadding: PaddingValues
         navController.navigateWithArgs(Tab.maintenance_edit, NavKeys.SELECTED_MAINTENANCE_ID to item?.id)
     }
 
+    val emptyText = stringResource(R.string.mon_mt_empty)
     ScreenScaffold(
         Tabs.getLabel(Tab.maintenance), navController, mainPadding,
         fab = {
             if (req.notAvailable == null) {
                 FloatingActionButton(onClick = { open(null) }) {
-                    Icon(painterResource(R.drawable.add_24px), contentDescription = "New maintenance window")
+                    Icon(painterResource(R.drawable.add_24px), contentDescription = stringResource(R.string.mon_mt_new))
                 }
             }
         }
     ) {
         val na = req.notAvailable
         if (na != null) {
-            NotAvailableView("Maintenance windows", na)
+            NotAvailableView(stringResource(R.string.mon_mt_title), na)
         } else {
             // Laufende zuerst, dann geplante (nächste zuerst), inaktive, zuletzt beendete (neueste zuerst)
             val list = items.orEmpty().sortedWith(
@@ -87,7 +89,7 @@ fun MaintenanceView(navController: NavHostController, mainPadding: PaddingValues
                 }
             )
             RefreshableList(refreshing, { load(force = true, pull = true) }, verticalArrangement = Arrangement.spacedBy(0.dp)) {
-                groupedItemsOrEmpty(list, items != null, "No maintenance windows yet.", key = "maintenance") { item ->
+                groupedItemsOrEmpty(list, items != null, emptyText, key = "maintenance") { item ->
                     MaintenanceItemView(item) { open(item) }
                 }
             }

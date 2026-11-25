@@ -49,6 +49,9 @@ import de.rpicloud.ipv64net.helper.PushChannelRegistrar
 import de.rpicloud.ipv64net.helper.PushSetupStore
 import de.rpicloud.ipv64net.main.startup.views.LoginView
 import de.rpicloud.ipv64net.main.views.AboutView
+import de.rpicloud.ipv64net.main.views.WhatsNewView
+import de.rpicloud.ipv64net.helper.WHATS_NEW_SEEN
+import de.rpicloud.ipv64net.BuildConfig
 import de.rpicloud.ipv64net.main.views.ChannelSetupView
 import de.rpicloud.ipv64net.main.views.AccountDetailView
 import de.rpicloud.ipv64net.main.views.AccountEditView
@@ -112,6 +115,8 @@ import de.rpicloud.ipv64net.models.User
 import de.rpicloud.ipv64net.ui.theme.AppTheme
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import androidx.compose.ui.res.stringResource
+import de.rpicloud.ipv64net.helper.AppStrings
 
 // Routen der unteren Tab-Leiste; nur dort darf die Push-Einrichtung automatisch starten
 private val bottomTabRoutes: Set<String> = Tabs.rootTabs.map { Tabs.getRoute(it) }.toSet()
@@ -124,6 +129,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        AppStrings.init(applicationContext)
         User.init(applicationContext)
         enableEdgeToEdge()
         setContent {
@@ -145,8 +151,8 @@ class MainActivity : AppCompatActivity() {
                 LifecycleEventEffect(Lifecycle.Event.ON_START) {
                     if (isLocked) {
                         promptManager.showBiometricPrompt(
-                            "Authentication Required",
-                            "Please authenticate to continue"
+                            AppStrings.get(R.string.app_auth_title),
+                            AppStrings.get(R.string.app_auth_text)
                         )
                     }
                 }
@@ -210,6 +216,16 @@ class MainActivity : AppCompatActivity() {
                         navController.navigate(Tabs.getRoute(Tab.push_setup)) {
                             launchSingleTop = true
                         }
+                    }
+
+                    // What's new einmal nach einem Update zeigen: nicht gesperrt, auf einer Tab-Route und nicht,
+                    // solange die Push-Einrichtung ansteht (dann beim nächsten Tab-Wechsel erneut)
+                    LaunchedEffect(currentRoute, isLocked) {
+                        if (isLocked || currentRoute !in bottomTabRoutes) return@LaunchedEffect
+                        if (PreferencesManager.loadInt(ctx, WHATS_NEW_SEEN) >= BuildConfig.VERSION_CODE) return@LaunchedEffect
+                        if (PushSetupStore.shouldShow(ctx)) return@LaunchedEffect
+                        PreferencesManager.saveInt(ctx, WHATS_NEW_SEEN, BuildConfig.VERSION_CODE)
+                        navController.navigate(Tabs.getRoute(Tab.whats_new)) { launchSingleTop = true }
                     }
 
                     Scaffold(
@@ -296,6 +312,9 @@ class MainActivity : AppCompatActivity() {
                             }
                             composable(Tabs.Companion.getRoute(Tab.about)) {
                                 AboutView(navController, mainPadding = mainPadding)
+                            }
+                            composable(Tabs.getRoute(Tab.whats_new)) {
+                                WhatsNewView(navController, mainPadding = mainPadding)
                             }
                             composable(Tabs.Companion.getRoute(Tab.login)) {
                                 LoginView(navController, true)
@@ -464,18 +483,18 @@ fun LockView(modifier: Modifier = Modifier, promptManager: BiometricPromptManage
         ) {
             Icon(
                 painter = painterResource(id = R.drawable.fingerprint_24px),
-                contentDescription = "Delete",
+                contentDescription = null,
                 modifier = Modifier.size(65.dp)
             )
             Button(onClick = {
                 promptManager.let {
                     it?.showBiometricPrompt(
-                        "Authentication Required",
-                        "Please authenticate to continue"
+                        AppStrings.get(R.string.app_auth_title),
+                        AppStrings.get(R.string.app_auth_text)
                     )
                 }
             }, modifier = Modifier.padding(top = 25.dp)) {
-                Text("Start Authentication")
+                Text(stringResource(R.string.app_auth_start))
             }
         }
     }

@@ -1,6 +1,7 @@
 package de.rpicloud.ipv64net.main.views
 
 import android.text.TextUtils
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -102,7 +103,7 @@ private fun formatDouble(d: Double?): String =
 // Push-URL als sensibel markiert in die Zwischenablage (Android 13+ blendet die Vorschau aus)
 private fun copySensitive(ctx: android.content.Context, text: String) {
     val cm = ctx.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
-    val clip = android.content.ClipData.newPlainText("Push URL", text)
+    val clip = android.content.ClipData.newPlainText(ctx.getString(R.string.dom_hc_push_url), text)
     if (android.os.Build.VERSION.SDK_INT >= 33) {
         clip.description.extras = android.os.PersistableBundle().apply {
             putBoolean(android.content.ClipDescription.EXTRA_IS_SENSITIVE, true)
@@ -124,7 +125,7 @@ fun HealthcheckForm(navController: NavHostController, mainPadding: PaddingValues
     // Lade-/Speicherzustand
     var loading by remember { mutableStateOf(true) }
     var saving by remember { mutableStateOf(false) }
-    var spinnerText by remember { mutableStateOf("Saving healthcheck...") }
+    var spinnerText by remember { mutableStateOf(ctx.getString(R.string.dom_hc_saving)) }
     var account by remember { mutableStateOf<Hc2Account?>(null) }
     var channels by remember { mutableStateOf<List<Hc2Channel>>(emptyList()) }
     var detail by remember { mutableStateOf<Hc2CheckDetail?>(null) }
@@ -296,29 +297,29 @@ fun HealthcheckForm(navController: NavHostController, mainPadding: PaddingValues
             if (section == 2) notifOpen = true
             return msg
         }
-        if (name.isBlank()) return "Please enter a name."
-        if (type != Hc2CheckType.PUSH && type in CREATE_TYPE_ORDER && target.isBlank()) return "Please enter a target."
-        ps.validateIssue(type, target)?.let { (msg, adv) -> return fail(msg, if (adv) 1 else 0) }
+        if (name.isBlank()) return ctx.getString(R.string.dom_hc_v_name)
+        if (type != Hc2CheckType.PUSH && type in CREATE_TYPE_ORDER && target.isBlank()) return ctx.getString(R.string.dom_hc_v_target)
+        ps.validateIssue(type, target)?.let { (msg, adv) -> return fail(ctx.getString(msg), if (adv) 1 else 0) }
         durationToSeconds(intervalValue, intervalUnit).let {
-            if (it == -1 || (it != null && it < 20)) return fail("Interval must be at least 20 seconds.", 1)
+            if (it == -1 || (it != null && it < 20)) return fail(ctx.getString(R.string.dom_hc_v_interval), 1)
         }
         durationToSeconds(retryValue, retryUnit).let {
-            if (it == -1 || (it != null && it < 5)) return fail("Retry interval must be at least 5 seconds.", 1)
+            if (it == -1 || (it != null && it < 5)) return fail(ctx.getString(R.string.dom_hc_v_retry_interval), 1)
         }
         if (retries.isNotBlank() && retries.toIntOrNull()?.let { it in 0..10 } != true)
-            return fail("Retries must be between 0 and 10.", 1)
+            return fail(ctx.getString(R.string.dom_hc_v_retries), 1)
         if (stabilize.isNotBlank() && stabilize.toIntOrNull()?.let { it in 1..20 } != true)
-            return fail("Stabilize must be between 1 and 20.", 1)
-        for ((label, v) in listOf("Timeout" to timeout, "Connect timeout" to connectTimeout)) {
-            if (v.isNotBlank() && (v.toDoubleOrNull()?.let { it > 0 } != true)) return fail("$label must be greater than 0.", 1)
+            return fail(ctx.getString(R.string.dom_hc_v_stabilize), 1)
+        for ((label, v) in listOf(ctx.getString(R.string.dom_hc_f_timeout) to timeout, ctx.getString(R.string.dom_hc_f_connect_timeout) to connectTimeout)) {
+            if (v.isNotBlank() && (v.toDoubleOrNull()?.let { it > 0 } != true)) return fail(ctx.getString(R.string.dom_hc_v_gt_zero, label), 1)
         }
         if (usesLocations && type != Hc2CheckType.PUSH) {
-            if (locations.isEmpty()) return "Select at least one location."
-            if (locations.size > maxLocations) return "Your plan allows up to $maxLocations locations per check."
+            if (locations.isEmpty()) return ctx.getString(R.string.dom_hc_v_location)
+            if (locations.size > maxLocations) return ctx.getString(R.string.dom_hc_v_max_locations, maxLocations)
         }
-        if (!online && nodeId == null) return "Select a node."
+        if (!online && nodeId == null) return ctx.getString(R.string.dom_hc_v_node)
         if (!useDefaultChannels && selectedChannels.isEmpty())
-            return fail("Select at least one channel or use the default channels.", 2)
+            return fail(ctx.getString(R.string.dom_hc_v_channel), 2)
         return null
     }
 
@@ -358,7 +359,7 @@ fun HealthcheckForm(navController: NavHostController, mainPadding: PaddingValues
             repeatMinutes = repeatMinutes,
         )
         saving = true
-        spinnerText = "Saving healthcheck..."
+        spinnerText = ctx.getString(R.string.dom_hc_saving)
         scope.launch {
             try {
                 val client = IPv64Client.get(ctx)
@@ -425,7 +426,7 @@ fun HealthcheckForm(navController: NavHostController, mainPadding: PaddingValues
         val policyAfterMove = if (moveNeeded && policyApplies && policy != d.policy) policy else null
         val ex = executionFields(execution, nodeId, locations)
         saving = true
-        spinnerText = "Saving healthcheck..."
+        spinnerText = ctx.getString(R.string.dom_hc_saving)
         scope.launch {
             try {
                 val client = IPv64Client.get(ctx)
@@ -437,12 +438,12 @@ fun HealthcheckForm(navController: NavHostController, mainPadding: PaddingValues
                     Hc2CheckListCache.invalidate()
                 }
                 if (moveNeeded) {
-                    spinnerText = "Testing the new setup…"
+                    spinnerText = ctx.getString(R.string.dom_hc_testing_setup)
                     when (val outcome = Hc2MoveRunner.move(ctx, token, ex.execution, ex.nodeId, ex.locations)) {
                         is Hc2MoveOutcome.Applied -> {
                             Hc2CheckListCache.invalidate()
                             if (policyAfterMove != null) {
-                                spinnerText = "Saving healthcheck..."
+                                spinnerText = ctx.getString(R.string.dom_hc_saving)
                                 ipv64Retrying { client.hc2.checks.update(token, Hc2CheckUpdate(policy = policyAfterMove)) }
                             }
                             finish()
@@ -451,16 +452,16 @@ fun HealthcheckForm(navController: NavHostController, mainPadding: PaddingValues
 
                         is Hc2MoveOutcome.Failed -> {
                             showMessage(
-                                "Execution not changed",
-                                "The test run failed, so the check keeps its previous settings. Other changes were saved.\n\n" + outcome.message
+                                ctx.getString(R.string.dom_hc_exec_not_changed),
+                                ctx.getString(R.string.dom_hc_test_failed, outcome.message)
                             )
                             return@launch
                         }
 
                         is Hc2MoveOutcome.TimedOut -> {
                             showMessage(
-                                "Change pending",
-                                "The test run did not finish within 60 seconds. Check the healthcheck details later to see whether the change was applied.",
+                                ctx.getString(R.string.dom_hc_change_pending),
+                                ctx.getString(R.string.dom_hc_test_timeout),
                                 popAfter = true
                             )
                             return@launch
@@ -479,7 +480,7 @@ fun HealthcheckForm(navController: NavHostController, mainPadding: PaddingValues
     fun onSave() {
         keyboard?.hide()
         validate()?.let {
-            showMessage("Invalid input", it)
+            showMessage(ctx.getString(R.string.dom_invalid_input), it)
             return
         }
         val d = detail
@@ -491,14 +492,14 @@ fun HealthcheckForm(navController: NavHostController, mainPadding: PaddingValues
             TopAppBar(
                 navigationIcon = {
                     IconButton(onClick = { navController.popBackStack() }) {
-                        Icon(painterResource(R.drawable.arrow_back_24px), contentDescription = "Close")
+                        Icon(painterResource(R.drawable.arrow_back_24px), contentDescription = stringResource(R.string.dom_close))
                     }
                 },
-                title = { Text(if (isEdit) "Edit Healthcheck" else "New Healthcheck") },
+                title = { Text(if (isEdit) stringResource(R.string.dom_hc_edit_title) else stringResource(R.string.dom_hc_new_title)) },
                 modifier = Modifier.statusBarsPadding(),
                 actions = {
                     IconButton(onClick = { onSave() }, enabled = !loading && !saving) {
-                        Icon(painterResource(R.drawable.save_24px), contentDescription = "Save")
+                        Icon(painterResource(R.drawable.save_24px), contentDescription = stringResource(R.string.dom_save))
                     }
                 }
             )
@@ -519,12 +520,12 @@ fun HealthcheckForm(navController: NavHostController, mainPadding: PaddingValues
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 // --- Grunddaten ---
-                FormSectionTitle("Check")
+                FormSectionTitle(stringResource(R.string.dom_hc_section_check))
                 if (isEdit) {
-                    FormTextField("Type", type.label, {}, enabled = false)
+                    FormTextField(stringResource(R.string.dom_type), type.label, {}, enabled = false)
                 } else {
                     FormDropdown(
-                        label = "Type", value = type, options = CREATE_TYPE_ORDER,
+                        label = stringResource(R.string.dom_type), value = type, options = CREATE_TYPE_ORDER,
                         labelOf = { it.label },
                         onSelect = {
                             if (it != type) {
@@ -535,14 +536,14 @@ fun HealthcheckForm(navController: NavHostController, mainPadding: PaddingValues
                         }
                     )
                 }
-                FormTextField("Name", name, { name = it })
+                FormTextField(stringResource(R.string.dom_name), name, { name = it })
                 if (type != Hc2CheckType.PUSH) {
                     FormTextField(
-                        "Target", target, { target = it },
+                        stringResource(R.string.dom_hc_f_target), target, { target = it },
                         placeholder = type.targetHint, keyboardType = KeyboardType.Uri
                     )
                 } else if (!isEdit) {
-                    FormHint("A push URL is created with the check.")
+                    FormHint(stringResource(R.string.dom_hc_push_hint))
                 }
 
                 // --- Typabhängige Kernparameter ---
@@ -552,15 +553,15 @@ fun HealthcheckForm(navController: NavHostController, mainPadding: PaddingValues
 
                 // --- Ausführung ---
                 if (type != Hc2CheckType.PUSH) {
-                    FormSectionTitle("Execution")
+                    FormSectionTitle(stringResource(R.string.dom_hc_section_execution))
                     if (nodes.isNotEmpty() || !online) {
                         FormDropdown(
-                            label = "Where it runs", value = execution, options = Hc2Execution.entries,
+                            label = stringResource(R.string.dom_hc_where_runs), value = execution, options = Hc2Execution.entries,
                             labelOf = {
                                 when (it) {
-                                    Hc2Execution.ONLINE -> "Online"
-                                    Hc2Execution.LOCAL -> "Node"
-                                    Hc2Execution.BOTH -> "Online + node"
+                                    Hc2Execution.ONLINE -> ctx.getString(R.string.dom_hc_exec_online)
+                                    Hc2Execution.LOCAL -> ctx.getString(R.string.dom_hc_node)
+                                    Hc2Execution.BOTH -> ctx.getString(R.string.dom_hc_exec_both_short)
                                 }
                             },
                             onSelect = {
@@ -572,15 +573,15 @@ fun HealthcheckForm(navController: NavHostController, mainPadding: PaddingValues
                     if (!online) {
                         val nodeIds = nodes.mapNotNull { it.nodeId }.let { ids -> nodeId?.let { (ids + it).distinct() } ?: ids }
                         FormDropdown(
-                            label = "Node", value = nodeId, options = nodeIds,
+                            label = stringResource(R.string.dom_hc_node), value = nodeId, options = nodeIds,
                             labelOf = { id ->
-                                if (id == null) "Select a node" else {
+                                if (id == null) ctx.getString(R.string.dom_hc_select_node) else {
                                     val n = nodes.firstOrNull { it.nodeId == id }
                                     val name = n?.name?.takeIf { it.isNotBlank() }
                                         ?: detail?.nodeName?.takeIf { id == detail?.nodeId } ?: id
                                     when (n?.online) {
-                                        true -> "$name (online)"
-                                        false -> "$name (offline)"
+                                        true -> ctx.getString(R.string.dom_hc_node_online, name)
+                                        false -> ctx.getString(R.string.dom_hc_node_offline, name)
                                         null -> name
                                     }
                                 }
@@ -589,8 +590,9 @@ fun HealthcheckForm(navController: NavHostController, mainPadding: PaddingValues
                         )
                     }
                     if (usesLocations) {
-                        val limitText = if (maxLocations == Int.MAX_VALUE) "" else " (up to $maxLocations)"
-                        Text("Locations$limitText", style = MaterialTheme.typography.bodyMedium)
+                        Text(
+                            if (maxLocations == Int.MAX_VALUE) stringResource(R.string.dom_hc_locations)
+                            else stringResource(R.string.dom_hc_locations_max, maxLocations), style = MaterialTheme.typography.bodyMedium)
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             account?.locations.orEmpty().forEach { loc ->
                                 val code = loc.code ?: return@forEach
@@ -609,55 +611,55 @@ fun HealthcheckForm(navController: NavHostController, mainPadding: PaddingValues
                             }
                         }
                     }
-                    if (isEdit) FormHint("Changing where the check runs or its locations runs a test measurement first.")
+                    if (isEdit) FormHint(stringResource(R.string.dom_hc_move_hint))
                 }
 
                 // --- Feinoptionen (eingeklappt) ---
-                FormAccordion("Advanced", advOpen, { advOpen = !advOpen }) {
+                FormAccordion(stringResource(R.string.dom_hc_advanced), advOpen, { advOpen = !advOpen }) {
                     if (type.hasAdvancedParams()) {
-                        FormSectionTitle("${type.label} options")
+                        FormSectionTitle(stringResource(R.string.dom_hc_type_options, type.label))
                         HealthcheckParamsEditor(
                             type, ps, { ps = it }, online = online, isEdit = isEdit, initial = iniPs, advanced = true
                         )
                     }
                     // --- Zeitplan ---
-                    FormSectionTitle("Schedule")
+                    FormSectionTitle(stringResource(R.string.dom_hc_schedule))
                     FormHint(
-                        if (isEdit) "Clearing a field keeps the current value; it cannot be reset to the default here."
-                        else "Empty fields use the server default."
+                        if (isEdit) stringResource(R.string.dom_hc_clear_keeps)
+                        else stringResource(R.string.dom_hc_empty_default)
                     )
                     DurationField(
-                        "Interval", intervalValue, intervalUnit,
-                        { intervalValue = it }, { intervalUnit = it }, supporting = "Minimum 20 seconds"
+                        stringResource(R.string.dom_hc_f_interval), intervalValue, intervalUnit,
+                        { intervalValue = it }, { intervalUnit = it }, supporting = stringResource(R.string.dom_hc_min_20s)
                     )
                     DurationField(
-                        "Retry interval", retryValue, retryUnit,
-                        { retryValue = it }, { retryUnit = it }, supporting = "Minimum 5 seconds"
+                        stringResource(R.string.dom_hc_f_retry_interval), retryValue, retryUnit,
+                        { retryValue = it }, { retryUnit = it }, supporting = stringResource(R.string.dom_hc_min_5s)
                     )
-                    FormNumberField("Retries (0-10)", retries, { retries = it })
-                    FormNumberField("Timeout (seconds)", timeout, { timeout = it }, decimal = true)
-                    FormNumberField("Connect timeout (seconds)", connectTimeout, { connectTimeout = it }, decimal = true)
+                    FormNumberField(stringResource(R.string.dom_hc_retries_range), retries, { retries = it })
+                    FormNumberField(stringResource(R.string.dom_hc_timeout_s), timeout, { timeout = it }, decimal = true)
+                    FormNumberField(stringResource(R.string.dom_hc_connect_timeout_s), connectTimeout, { connectTimeout = it }, decimal = true)
                     FormNumberField(
-                        "Stabilize (1-20)", stabilize, { stabilize = it },
-                        supporting = "Measurements until the state changes"
+                        stringResource(R.string.dom_hc_stabilize_range), stabilize, { stabilize = it },
+                        supporting = stringResource(R.string.dom_hc_stabilize_hint)
                     )
-                    FormSwitchRow("Invert result", invert, { invert = it })
+                    FormSwitchRow(stringResource(R.string.dom_hc_f_invert), invert, { invert = it })
                     FormDropdown(
-                        label = "IP mode", value = ipMode, options = (if (isEdit && detail?.ipMode != null) emptyList() else listOf(null)) + Hc2IpMode.entries,
-                        labelOf = { it?.value ?: "Default" }, onSelect = { ipMode = it }
+                        label = stringResource(R.string.dom_hc_f_ip_mode), value = ipMode, options = (if (isEdit && detail?.ipMode != null) emptyList() else listOf(null)) + Hc2IpMode.entries,
+                        labelOf = { it?.value ?: ctx.getString(R.string.dom_default) }, onSelect = { ipMode = it }
                     )
                     if (type != Hc2CheckType.PUSH) {
                         if (policyApplies) {
-                            val unit = if (execution == Hc2Execution.BOTH) "sources" else "locations"
+                            val bySources = execution == Hc2Execution.BOTH
                             FormDropdown(
-                                label = "Overall rule", value = policy,
+                                label = stringResource(R.string.dom_hc_overall_rule), value = policy,
                                 options = (if (isEdit && detail?.policy != null) emptyList() else listOf(null)) + Hc2Policy.entries,
                                 labelOf = { p ->
                                     when (p) {
-                                        null -> "Default"
-                                        Hc2Policy.ALL -> "Down if all $unit fail"
-                                        Hc2Policy.ANY -> "Down if any of the $unit fails"
-                                        Hc2Policy.MAJORITY -> "Down if most $unit fail"
+                                        null -> ctx.getString(R.string.dom_default)
+                                        Hc2Policy.ALL -> ctx.getString(if (bySources) R.string.dom_hc_rule_all_sources else R.string.dom_hc_rule_all_locations)
+                                        Hc2Policy.ANY -> ctx.getString(if (bySources) R.string.dom_hc_rule_any_sources else R.string.dom_hc_rule_any_locations)
+                                        Hc2Policy.MAJORITY -> ctx.getString(if (bySources) R.string.dom_hc_rule_most_sources else R.string.dom_hc_rule_most_locations)
                                     }
                                 },
                                 onSelect = { policy = it }
@@ -665,27 +667,27 @@ fun HealthcheckForm(navController: NavHostController, mainPadding: PaddingValues
                         }
                     }
                 }
-                FormAccordion("Notifications & organisation", notifOpen, { notifOpen = !notifOpen }) {
+                FormAccordion(stringResource(R.string.dom_hc_notif_org), notifOpen, { notifOpen = !notifOpen }) {
                     // --- Benachrichtigungen ---
-                    FormSectionTitle("Notifications")
-                    FormSwitchRow("Notify when down", notifyDown, { notifyDown = it })
-                    FormSwitchRow("Notify when back up", notifyUp, { notifyUp = it })
+                    FormSectionTitle(stringResource(R.string.dom_hc_notifications))
+                    FormSwitchRow(stringResource(R.string.dom_hc_notify_down), notifyDown, { notifyDown = it })
+                    FormSwitchRow(stringResource(R.string.dom_hc_notify_up), notifyUp, { notifyUp = it })
                     FormSwitchRow(
-                        "Notify when degraded", notifyDegraded, { notifyDegraded = it },
-                        supporting = "Also notify on partial failure"
+                        stringResource(R.string.dom_hc_notify_degraded), notifyDegraded, { notifyDegraded = it },
+                        supporting = stringResource(R.string.dom_hc_notify_partial)
                     )
                     FormSwitchRow(
-                        "Critical", critical, { critical = it },
-                        supporting = "Ignores quiet hours"
+                        stringResource(R.string.dom_hc_f_critical), critical, { critical = it },
+                        supporting = stringResource(R.string.dom_hc_ignores_quiet)
                     )
                     FormDropdown(
-                        label = "Repeat reminder",
+                        label = stringResource(R.string.dom_hc_repeat_reminder),
                         value = repeatMinutes,
                         options = (REPEAT_OPTIONS + repeatMinutes).distinct().filter { !(isEdit && detail?.repeatMinutes != null && it == null) },
-                        labelOf = { if (it == null) "Default" else repeatMinutesLabel(it) },
+                        labelOf = { if (it == null) ctx.getString(R.string.dom_default) else repeatMinutesLabel(it) },
                         onSelect = { repeatMinutes = it }
                     )
-                    FormSectionTitle("Channels")
+                    FormSectionTitle(stringResource(R.string.dom_hc_channels))
                     HealthcheckChannelPicker(
                         useDefault = useDefaultChannels,
                         onUseDefaultChange = { useDefaultChannels = it },
@@ -698,16 +700,16 @@ fun HealthcheckForm(navController: NavHostController, mainPadding: PaddingValues
                     )
 
                     // --- Organisation ---
-                    FormSectionTitle("Organisation")
-                    FormTextField("Tags", tags, { tags = it }, supporting = "Comma-separated")
-                    FormTextField("Group", group, { group = it })
+                    FormSectionTitle(stringResource(R.string.dom_hc_organisation))
+                    FormTextField(stringResource(R.string.dom_hc_f_tags), tags, { tags = it }, supporting = stringResource(R.string.dom_hc_comma_separated))
+                    FormTextField(stringResource(R.string.dom_hc_f_group), group, { group = it })
                     FormTextField(
-                        "Description", description, { description = it },
+                        stringResource(R.string.dom_hc_f_description), description, { description = it },
                         singleLine = false, minLines = 2
                     )
                     if (!isEdit) FormSwitchRow(
-                        "Create paused", createPaused, { createPaused = it },
-                        supporting = "No measurements until you resume the check"
+                        stringResource(R.string.dom_hc_create_paused), createPaused, { createPaused = it },
+                        supporting = stringResource(R.string.dom_hc_create_paused_hint)
                     )
                 }
             }
@@ -715,7 +717,7 @@ fun HealthcheckForm(navController: NavHostController, mainPadding: PaddingValues
     }
 
     if (loading || saving) {
-        SpinnerDialog(spinnerText = if (loading) "Loading..." else spinnerText)
+        SpinnerDialog(spinnerText = if (loading) stringResource(R.string.dom_loading) else spinnerText)
     }
 
     if (showError) {
@@ -747,10 +749,10 @@ fun HealthcheckForm(navController: NavHostController, mainPadding: PaddingValues
             safePop()
         }
         // nicht wegwischbar, damit die URL nicht versehentlich verloren geht
-        ActionSheet(title = "Push URL", onDismiss = done, confirmLabel = "Done", onConfirm = done, dismissible = false) {
-            Text("Call this URL from your job or service to report that it is alive.")
+        ActionSheet(title = stringResource(R.string.dom_hc_push_url), onDismiss = done, confirmLabel = stringResource(R.string.dom_done), onConfirm = done, dismissible = false) {
+            Text(stringResource(R.string.dom_hc_push_call_hint))
             Text(url, style = MaterialTheme.typography.bodySmall)
-            OutlinedButton(onClick = { copySensitive(ctx, url) }, modifier = Modifier.fillMaxWidth()) { Text("Copy") }
+            OutlinedButton(onClick = { copySensitive(ctx, url) }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.dom_copy)) }
         }
     }
 }

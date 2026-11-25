@@ -1,10 +1,11 @@
 package de.rpicloud.ipv64net.main.views
 
 import de.rpicloud.ipv64net.main.views.common.groupedRows
+import androidx.annotation.StringRes
+import androidx.compose.ui.res.stringResource
 import de.rpicloud.ipv64net.main.views.common.spacedItem
 import androidx.compose.runtime.saveable.rememberSaveable
 import de.rpicloud.ipv64net.main.views.monitoring.MonitoringNavKeys
-import de.rpicloud.ipv64net.main.views.monitoring.monitor64HostState
 import de.rpicloud.ipv64net.main.views.common.FilterChipRow
 import de.rpicloud.ipv64net.main.views.common.GroupDivider
 import de.rpicloud.ipv64net.main.views.common.GroupText
@@ -86,10 +87,11 @@ import de.sr.ipv64.node64.model.Monitor64OverviewHost
 import de.sr.ipv64.model.Hc2Check
 import de.sr.ipv64.model.Hc2Execution
 import kotlinx.coroutines.launch
+import de.rpicloud.ipv64net.main.views.monitoring.monitor64HostStateRes
 
 // Filter der Liste (lokal, ohne Netzwerk)
-private enum class HcFilter(val label: String) {
-    ALL("All"), UP("Up"), DEGRADED("Degraded"), DOWN("Down"), PAUSED("Paused");
+private enum class HcFilter(@StringRes val labelRes: Int) {
+    ALL(R.string.dom_hc_all), UP(R.string.dom_hc_up), DEGRADED(R.string.dom_hc_degraded), DOWN(R.string.dom_hc_down), PAUSED(R.string.dom_hc_paused);
 
     fun matches(check: Hc2Check): Boolean {
         val state = Hc2StateUi.from(check.state?.state, check.paused)
@@ -116,24 +118,24 @@ private fun HcFilter.matchesNode(c: Check): Boolean {
 
 // Monitor64-Host: ok = Up, warn = Degraded, crit/unreachable = Down, paused/maintenance = Paused
 private fun HcFilter.matchesHost(h: Monitor64OverviewHost): Boolean {
-    val label = monitor64HostState(h.view, h.paused).first
+    val label = monitor64HostStateRes(h.view, h.paused).first
     return when (this) {
         HcFilter.ALL -> true
-        HcFilter.UP -> label == "OK"
-        HcFilter.DEGRADED -> label == "Warning"
-        HcFilter.DOWN -> label == "Critical" || label == "Unreachable"
-        HcFilter.PAUSED -> label == "Paused" || label == "Maintenance"
+        HcFilter.UP -> label == R.string.mon_m_ok
+        HcFilter.DEGRADED -> label == R.string.mon_m_warn
+        HcFilter.DOWN -> label == R.string.mon_m_crit || label == R.string.mon_m_unreach
+        HcFilter.PAUSED -> label == R.string.mon_m_paused || label == R.string.mon_m_maint
     }
 }
 
 @Composable
 private fun Monitor64HostRow(h: Monitor64OverviewHost, onClick: () -> Unit) {
-    val (label, color) = monitor64HostState(h.view, h.paused)
+    val (label, color) = monitor64HostStateRes(h.view, h.paused)
     ListRow(
-        title = healthcheckDisplayName(h.name, h.address) ?: "(unnamed)",
+        title = healthcheckDisplayName(h.name, h.address) ?: stringResource(R.string.dom_hc_unnamed),
         subtitle = listOfNotNull(h.kind?.takeIf { it.isNotBlank() }, h.address?.takeIf { it.isNotBlank() }).joinToString(" · ")
             .let { base -> listOfNotNull(base.ifEmpty { null }, h.text?.takeIf { it.isNotBlank() }?.m64Text()).joinToString("\n").ifEmpty { null } },
-        trailing = { StatusChip(label, colorResource(color)) },
+        trailing = { StatusChip(stringResource(label), colorResource(color)) },
         showChevron = false,
         onClick = onClick
     )
@@ -150,7 +152,7 @@ private fun NodeCheckRow(c: Check, onClick: () -> Unit) {
     }
     val type = c.type?.value.orEmpty().uppercase()
     ListRow(
-        title = healthcheckDisplayName(c.name, c.target) ?: "(unnamed)",
+        title = healthcheckDisplayName(c.name, c.target) ?: stringResource(R.string.dom_hc_unnamed),
         subtitle = if (c.target.isNullOrBlank()) type else "$type · ${c.target}",
         trailing = { StatusChip(st?.value?.replaceFirstChar { it.uppercase() } ?: "–", colorResource(color)) },
         showChevron = false,
@@ -159,8 +161,8 @@ private fun NodeCheckRow(c: Check, onClick: () -> Unit) {
 }
 
 // Zweiter Filter nach Ausführung (lokal); fehlendes execution gilt als Online
-private enum class ExecFilter(val label: String) {
-    ALL("All"), ONLINE("Online"), NODE("Node"), BOTH("Both");
+private enum class ExecFilter(@StringRes val labelRes: Int) {
+    ALL(R.string.dom_hc_all), ONLINE(R.string.dom_hc_online), NODE(R.string.dom_hc_node), BOTH(R.string.dom_hc_both);
 
     fun matches(check: Hc2Check): Boolean = when (this) {
         ALL -> true
@@ -315,7 +317,7 @@ fun HealthcheckView(navController: NavHostController, mainPadding: PaddingValues
                     // Kein Tab mehr: Zurück-Pfeil nur, wenn es einen vorherigen Screen gibt (z. B. Monitoring-Hub)
                     if (canGoBack) {
                         IconButton(onClick = { navController.popBackStack() }) {
-                            Icon(painter = painterResource(id = R.drawable.arrow_back_24px), contentDescription = "Back")
+                            Icon(painter = painterResource(id = R.drawable.arrow_back_24px), contentDescription = stringResource(R.string.dom_back))
                         }
                     }
                 },
@@ -327,7 +329,7 @@ fun HealthcheckView(navController: NavHostController, mainPadding: PaddingValues
             FloatingActionButton(onClick = {
                 if (ConnectedNodes.ids.none { nodeModules[it].offersChecks() || m64Hosts.containsKey(it) }) navController.navigate(Tabs.getRoute(Tab.healthcheck_new)) else showNewDialog = true
             }) {
-                Icon(painter = painterResource(id = R.drawable.heart_plus_24px), contentDescription = "New healthcheck")
+                Icon(painter = painterResource(id = R.drawable.heart_plus_24px), contentDescription = stringResource(R.string.dom_hc_new))
             }
         },
         modifier = Modifier
@@ -348,7 +350,7 @@ fun HealthcheckView(navController: NavHostController, mainPadding: PaddingValues
                 verticalArrangement = Arrangement.spacedBy(0.dp)
             ) {
                 spacedItem {
-                    SearchField(value = query, onValueChange = { query = it }, placeholder = "Search")
+                    SearchField(value = query, onValueChange = { query = it }, placeholder = stringResource(R.string.dom_search))
                 }
                 spacedItem {
                     FilterChipRow(
@@ -366,7 +368,7 @@ fun HealthcheckView(navController: NavHostController, mainPadding: PaddingValues
                             val extra = ConnectedNodes.ids.sumOf { id ->
                                 (nodeChecks[id].takeIf { nodeErrors[id] == null } ?: emptyList()).count { it.isNodeOwned() && f.matchesNode(it) }
                             } + m64Hosts.values.sumOf { l -> l.count { it.uid != null && f.matchesHost(it) } }
-                            "${f.label} ${n + extra}"
+                            "${ctx.getString(f.labelRes)} ${n + extra}"
                         },
                         onSelect = { filter = it },
                         trailingContent = if (!showExecFilter) null else {
@@ -374,7 +376,7 @@ fun HealthcheckView(navController: NavHostController, mainPadding: PaddingValues
                                 ExecFilter.entries.forEach { f ->
                                     FilterChip(
                                         selected = f == execFilter, onClick = { execFilter = f },
-                                        label = { Text("${f.label} ${checks.count { f.matches(it) }}") }
+                                        label = { Text("${stringResource(f.labelRes)} ${checks.count { f.matches(it) }}") }
                                     )
                                 }
                             }
@@ -402,14 +404,14 @@ fun HealthcheckView(navController: NavHostController, mainPadding: PaddingValues
                         .thenBy { it.target.orEmpty().lowercase() })
                     if (nodeErrors[id] == null && nodeModules[id] == NodeHcModule.OFF) {
                         spacedItem(key = "node_off_$id") {
-                            ListGroup(title = name) { GroupText("Healthchecks module is off on this node") }
+                            ListGroup(title = name) { GroupText(stringResource(R.string.dom_hc_module_off)) }
                         }
                     }
                     nodeErrors[id]?.let { err ->
                         spacedItem(key = "node_err_$id") {
                             ListGroup(title = name) {
-                                ListRow(title = "Node not reachable", subtitle = err, subtitleMaxLines = 4)
-                                GroupText("Check the connection under More → Nodes.")
+                                ListRow(title = stringResource(R.string.dom_hc_node_unreachable), subtitle = err, subtitleMaxLines = 4)
+                                GroupText(stringResource(R.string.dom_hc_check_connection))
                             }
                         }
                     }
@@ -422,7 +424,7 @@ fun HealthcheckView(navController: NavHostController, mainPadding: PaddingValues
                     val name = (LocalNodeStore.name(ctx, id)?.takeIf { it.isNotBlank() } ?: id) + " · Monitor64"
                     val q = query.trim().lowercase()
                     m64Errors[id]?.let { err ->
-                        spacedItem(key = "m64_err_$id") { ListGroup(title = name) { ListRow(title = "Monitor64 not available", subtitle = err, subtitleMaxLines = 4) } }
+                        spacedItem(key = "m64_err_$id") { ListGroup(title = name) { ListRow(title = stringResource(R.string.dom_hc_m64_unavailable), subtitle = err, subtitleMaxLines = 4) } }
                     }
                     val hosts = m64Hosts[id].orEmpty().filter { h -> h.uid != null &&
                         filter.matchesHost(h) && (q.isEmpty() || h.name.orEmpty().lowercase().contains(q) || h.address.orEmpty().lowercase().contains(q))
@@ -435,7 +437,7 @@ fun HealthcheckView(navController: NavHostController, mainPadding: PaddingValues
                 if (loaded && visible.isEmpty() && nodeChecks.values.none { l -> l.any { it.isNodeOwned() } } && m64Hosts.values.all { it.isEmpty() }) {
                     spacedItem {
                         Text(
-                            if (checks.isEmpty()) "No healthchecks yet." else "No healthchecks match.",
+                            if (checks.isEmpty()) stringResource(R.string.dom_hc_none_yet) else stringResource(R.string.dom_hc_none_match),
                             textAlign = TextAlign.Center,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.fillMaxWidth()
@@ -444,7 +446,7 @@ fun HealthcheckView(navController: NavHostController, mainPadding: PaddingValues
                 }
                 item {
                     Text(
-                        "Classic healthchecks are managed at ipv64.net",
+                        stringResource(R.string.dom_hc_classic_note),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center,
@@ -467,9 +469,9 @@ fun HealthcheckView(navController: NavHostController, mainPadding: PaddingValues
     if (showNewDialog) {
         ModalBottomSheet(onDismissRequest = { showNewDialog = false }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
             Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 24.dp)) {
-                ListGroup(title = "New healthcheck") {
+                ListGroup(title = stringResource(R.string.dom_hc_new)) {
                     ListRow(
-                        title = "Account healthcheck", subtitle = "Runs from ipv64.net locations", icon = R.drawable.cloud_24px,
+                        title = stringResource(R.string.dom_hc_account_hc), subtitle = stringResource(R.string.dom_hc_account_hc_sub), icon = R.drawable.cloud_24px,
                         onClick = {
                             showNewDialog = false
                             navController.navigate(Tabs.getRoute(Tab.healthcheck_new))
@@ -479,7 +481,7 @@ fun HealthcheckView(navController: NavHostController, mainPadding: PaddingValues
                         val nodeName = LocalNodeStore.name(ctx, id)?.takeIf { it.isNotBlank() } ?: id
                         GroupDivider(inset = 56.dp)
                         ListRow(
-                            title = "On node $nodeName", subtitle = "Runs locally on $nodeName", icon = R.drawable.lan_24px,
+                            title = stringResource(R.string.dom_hc_on_node, nodeName), subtitle = stringResource(R.string.dom_hc_on_node_sub, nodeName), icon = R.drawable.lan_24px,
                             onClick = {
                                 showNewDialog = false
                                 navController.navigateWithArgs(Tab.node_check_edit, NavKeys.SELECTED_NODE_ID to id, NavKeys.NODE_CHECK_TOKEN to null)
@@ -490,7 +492,7 @@ fun HealthcheckView(navController: NavHostController, mainPadding: PaddingValues
                         val nodeName = LocalNodeStore.name(ctx, id)?.takeIf { it.isNotBlank() } ?: id
                         GroupDivider(inset = 56.dp)
                         ListRow(
-                            title = "Monitor64 host on $nodeName", subtitle = "Monitors a server or device from $nodeName", icon = R.drawable.monitor_heart_24px,
+                            title = stringResource(R.string.dom_hc_m64_on_node, nodeName), subtitle = stringResource(R.string.dom_hc_m64_on_node_sub, nodeName), icon = R.drawable.monitor_heart_24px,
                             onClick = {
                                 showNewDialog = false
                                 navController.navigateWithArgs(Tab.monitor64_host_edit, NavKeys.SELECTED_NODE_ID to id, NavKeys.MONITOR64_HOST_UID to null)
@@ -503,7 +505,7 @@ fun HealthcheckView(navController: NavHostController, mainPadding: PaddingValues
     }
 
     if (showLoadingDialog) {
-        SpinnerDialog(spinnerText = "Loading...")
+        SpinnerDialog(spinnerText = stringResource(R.string.dom_loading))
     }
 
     if (showDialog) {

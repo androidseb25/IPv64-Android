@@ -1,5 +1,6 @@
 package de.rpicloud.ipv64net.main.views.monitoring
 
+import androidx.compose.ui.res.stringResource
 import android.content.Context
 import android.graphics.BitmapFactory
 import android.net.Uri
@@ -87,15 +88,18 @@ fun FailoverPolicy.hasAccountEmail(): Boolean = ACCOUNT_EMAIL_INTEGRATION in int
 // Andere (klassische) Integrationen, die die App nicht verwaltet und unverändert lässt
 fun FailoverPolicy.otherIntegrations(): List<Long> = integrations.filter { it != ACCOUNT_EMAIL_INTEGRATION }
 
-fun FailoverStatus?.failoverLabel(): String = when (this) {
-    null -> "Unknown"
-    FailoverStatus.PENDING -> "Setting up"
-    FailoverStatus.ACTIVE -> "Monitoring"
-    FailoverStatus.FAILED_OVER -> "Failed over"
-    FailoverStatus.PAUSED -> "Paused"
-    FailoverStatus.FAILOVER_REQUESTED -> "Switching to replacement"
-    FailoverStatus.FALLBACK_REQUESTED -> "Switching back"
-}
+@Composable
+fun FailoverStatus?.failoverLabel(): String = stringResource(
+    when (this) {
+        null -> R.string.mon_fs_unknown
+        FailoverStatus.PENDING -> R.string.mon_fs_pending
+        FailoverStatus.ACTIVE -> R.string.mon_fs_active
+        FailoverStatus.FAILED_OVER -> R.string.mon_fs_failed_over
+        FailoverStatus.PAUSED -> R.string.mon_fs_paused
+        FailoverStatus.FAILOVER_REQUESTED -> R.string.mon_fs_failover_req
+        FailoverStatus.FALLBACK_REQUESTED -> R.string.mon_fs_fallback_req
+    }
+)
 
 @Composable
 fun FailoverStatus?.failoverColor(): Color = colorResource(
@@ -107,24 +111,33 @@ fun FailoverStatus?.failoverColor(): Color = colorResource(
     }
 )
 
-fun FailoverMode?.failoverTitle(): String = when (this) {
-    FailoverMode.AUTO_FAILOVER -> "Automatic failover"
-    FailoverMode.AUTO_FAILOVER_AND_FALLBACK -> "Automatic failover and fallback"
-    FailoverMode.MANUAL -> "Manual only"
-    null -> "Unknown"
-}
+@Composable
+fun FailoverMode?.failoverTitle(): String = stringResource(
+    when (this) {
+        FailoverMode.AUTO_FAILOVER -> R.string.mon_fm_auto
+        FailoverMode.AUTO_FAILOVER_AND_FALLBACK -> R.string.mon_fm_auto_fb
+        FailoverMode.MANUAL -> R.string.mon_fm_manual
+        null -> R.string.mon_fs_unknown
+    }
+)
 
-fun FailoverMode.failoverDescription(): String = when (this) {
-    FailoverMode.AUTO_FAILOVER -> "Switches to the replacement targets automatically when the monitors report DOWN. You switch back manually."
-    FailoverMode.AUTO_FAILOVER_AND_FALLBACK -> "Switches to the replacement targets and back to the original targets automatically."
-    FailoverMode.MANUAL -> "Never switches by itself. You trigger every switch manually."
-}
+@Composable
+fun FailoverMode.failoverDescription(): String = stringResource(
+    when (this) {
+        FailoverMode.AUTO_FAILOVER -> R.string.mon_fm_auto_d
+        FailoverMode.AUTO_FAILOVER_AND_FALLBACK -> R.string.mon_fm_auto_fb_d
+        FailoverMode.MANUAL -> R.string.mon_fm_manual_d
+    }
+)
 
-fun de.sr.ipv64.model.FailoverLinking?.failoverTitle(): String = when (this) {
-    de.sr.ipv64.model.FailoverLinking.AND -> "All monitors must be DOWN"
-    de.sr.ipv64.model.FailoverLinking.OR -> "One monitor DOWN is enough"
-    null -> "Unknown"
-}
+@Composable
+fun de.sr.ipv64.model.FailoverLinking?.failoverTitle(): String = stringResource(
+    when (this) {
+        de.sr.ipv64.model.FailoverLinking.AND -> R.string.mon_fl_and
+        de.sr.ipv64.model.FailoverLinking.OR -> R.string.mon_fl_or
+        null -> R.string.mon_fs_unknown
+    }
+)
 
 // Farbe für den Status eines Monitors (healthcheck_status: up / down / ...)
 @Composable
@@ -142,28 +155,32 @@ fun FailoverRuleState?.ruleColor(): Color = colorResource(
     if (this == FailoverRuleState.FAILED_OVER) R.color.ipv64_red else R.color.ipv64_green
 )
 
-fun FailoverRuleState?.ruleLabel(): String = when (this) {
-    FailoverRuleState.STANDBY -> "Standby"
-    FailoverRuleState.FAILED_OVER -> "Replaced"
-    null -> "Unknown"
-}
+@Composable
+fun FailoverRuleState?.ruleLabel(): String = stringResource(
+    when (this) {
+        FailoverRuleState.STANDBY -> R.string.mon_fr_standby
+        FailoverRuleState.FAILED_OVER -> R.string.mon_fr_replaced
+        null -> R.string.mon_fs_unknown
+    }
+)
 
 // Kurzbeschreibung des Ersatzziels; Namen nur aus bereits geladenen Offline-Seiten (keine Einzelabfragen)
+@Composable
 fun FailoverRuleTarget?.describe(pages: List<OfflinePage>?): String {
-    if (this == null) return "No target"
+    if (this == null) return stringResource(R.string.mon_ft_none)
     return when (kind) {
-        FailoverTargetKind.IP -> "Replacement IP ${ip.orEmpty()}"
-        FailoverTargetKind.RECORD -> "Record …" + record.orEmpty().takeLast(4)
+        FailoverTargetKind.IP -> stringResource(R.string.mon_ft_ip, ip.orEmpty())
+        FailoverTargetKind.RECORD -> stringResource(R.string.mon_ft_record, record.orEmpty().takeLast(4))
         FailoverTargetKind.OFFLINE_PAGE -> {
             val id = offlinePage.orEmpty()
             when {
-                id.isEmpty() || id == "default" -> "IPv64 default offline page"
-                else -> "Offline page " + (pages?.firstOrNull { it.id == id }?.name?.takeIf { it.isNotBlank() }
+                id.isEmpty() || id == "default" -> stringResource(R.string.mon_ft_default_page)
+                else -> stringResource(R.string.mon_ft_page, pages?.firstOrNull { it.id == id }?.name?.takeIf { it.isNotBlank() }
                     ?: ("…" + id.takeLast(4)))
             }
         }
 
-        null -> "Unknown target"
+        null -> stringResource(R.string.mon_ft_unknown)
     }
 }
 
@@ -181,12 +198,12 @@ val BLOCKED_RULE_RECORD_STATES = setOf(
 fun Record.ref(): String? = token?.takeIf { it.isNotBlank() } ?: id?.toString()
 
 // Fehlertext, wenn die Adresse nicht zur IP-Familie des Record-Typs passt (null = passt)
-fun ipFamilyError(recordType: de.sr.ipv64.model.RecordType?, ip: String): String? {
+fun ipFamilyError(ctx: Context, recordType: de.sr.ipv64.model.RecordType?, ip: String): String? {
     val value = ip.trim()
     return when (recordType) {
-        de.sr.ipv64.model.RecordType.A -> if (isIpv4(value)) null else "Enter an IPv4 address (record type A)."
-        de.sr.ipv64.model.RecordType.AAAA -> if (isIpv6(value)) null else "Enter an IPv6 address (record type AAAA)."
-        else -> "Only A and AAAA records can be protected."
+        de.sr.ipv64.model.RecordType.A -> if (isIpv4(value)) null else ctx.getString(R.string.mon_ip_v4)
+        de.sr.ipv64.model.RecordType.AAAA -> if (isIpv6(value)) null else ctx.getString(R.string.mon_ip_v6)
+        else -> ctx.getString(R.string.mon_ip_only)
     }
 }
 
@@ -219,24 +236,25 @@ fun OfflinePagePickerDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Select offline page") },
+        title = { Text(stringResource(R.string.mon_op_select)) },
         text = {
             Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
-                PickerRow("IPv64 default page", "Neutral page without your own text") {
-                    onPick(DEFAULT_OFFLINE_PAGE, "IPv64 default page")
+                val defaultTitle = stringResource(R.string.mon_op_default)
+                PickerRow(defaultTitle, stringResource(R.string.mon_op_default_d)) {
+                    onPick(DEFAULT_OFFLINE_PAGE, defaultTitle)
                 }
                 val list = pages
                 when {
                     list != null -> list.forEach { page ->
                         val id = page.id ?: return@forEach
                         HorizontalDivider()
-                        val title = page.name?.takeIf { it.isNotBlank() } ?: "Offline page …" + id.takeLast(4)
+                        val title = page.name?.takeIf { it.isNotBlank() } ?: stringResource(R.string.mon_op_fallback_title, id.takeLast(4))
                         PickerRow(title, page.domain) { onPick(id, title) }
                     }
 
                     error != null -> {
                         Text(error.orEmpty(), color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 12.dp))
-                        TextButton(onClick = { attempt++ }) { Text("Retry") }
+                        TextButton(onClick = { attempt++ }) { Text(stringResource(R.string.mon_retry)) }
                     }
 
                     else -> CircularProgressIndicator(modifier = Modifier
@@ -246,7 +264,7 @@ fun OfflinePagePickerDialog(
             }
         },
         confirmButton = {},
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.mon_cancel)) } }
     )
 }
 
@@ -317,24 +335,24 @@ private fun readLimited(input: InputStream, limit: Int): ByteArray {
 suspend fun readLogo(ctx: Context, uri: Uri): LogoReadResult = withContext(Dispatchers.IO) {
     try {
         val bytes = ctx.contentResolver.openInputStream(uri)?.use { readLimited(it, LOGO_MAX_BYTES) }
-            ?: return@withContext LogoReadResult(error = "The image could not be read.")
+            ?: return@withContext LogoReadResult(error = ctx.getString(R.string.mon_logo_read))
         if (bytes.size > LOGO_MAX_BYTES) {
-            return@withContext LogoReadResult(error = "The logo is larger than 1 MB.")
+            return@withContext LogoReadResult(error = ctx.getString(R.string.mon_logo_big))
         }
         val (mime, ext) = sniffImage(bytes)
-            ?: return@withContext LogoReadResult(error = "Only PNG, JPEG and WebP images are allowed.")
+            ?: return@withContext LogoReadResult(error = ctx.getString(R.string.mon_logo_type))
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
         if (bounds.outWidth <= 0 || bounds.outHeight <= 0) {
-            return@withContext LogoReadResult(error = "This file is not a valid image.")
+            return@withContext LogoReadResult(error = ctx.getString(R.string.mon_logo_invalid))
         }
         if (bounds.outWidth > LOGO_MAX_PIXELS || bounds.outHeight > LOGO_MAX_PIXELS) {
-            return@withContext LogoReadResult(error = "The logo may be at most $LOGO_MAX_PIXELS x $LOGO_MAX_PIXELS pixels.")
+            return@withContext LogoReadResult(error = ctx.getString(R.string.mon_logo_px, LOGO_MAX_PIXELS, LOGO_MAX_PIXELS))
         }
         LogoReadResult(logo = LogoImage(bytes, "logo.$ext", mime))
     } catch (e: IOException) {
-        LogoReadResult(error = "The image could not be read.")
+        LogoReadResult(error = ctx.getString(R.string.mon_logo_read))
     } catch (e: SecurityException) {
-        LogoReadResult(error = "No permission to read the image.")
+        LogoReadResult(error = ctx.getString(R.string.mon_logo_perm))
     }
 }

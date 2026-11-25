@@ -79,6 +79,8 @@ import de.sr.ipv64.model.Hc2ChannelTypeField
 import de.sr.ipv64.model.Hc2ChannelUpdate
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonObject
+import androidx.compose.ui.res.stringResource
+import de.rpicloud.ipv64net.helper.AppStrings
 
 /**
  * Kanal anlegen (Typauswahl → dynamisches Formular aus hc2.channelTypes()) oder bearbeiten (channels.get(id)).
@@ -154,7 +156,7 @@ fun ChannelSetupView(navController: NavHostController, mainPadding: PaddingValue
     }
 
     fun load() {
-        spinnerText = "Loading..."
+        spinnerText = AppStrings.get(R.string.app_loading)
         scope.launch {
             try {
                 // Sequentiell: Kanaltypen (Cache), beim Bearbeiten danach der Kanal
@@ -163,7 +165,7 @@ fun ChannelSetupView(navController: NavHostController, mainPadding: PaddingValue
                 if (editMode) {
                     val id = channelId
                     if (id == null) {
-                        dialog.message("Channel not found", "The selected channel could not be opened.", onClose = { close() })
+                        dialog.message(AppStrings.get(R.string.app_chs_not_found), AppStrings.get(R.string.app_chs_not_found_text), onClose = { close() })
                         return@launch
                     }
                     val loaded = ipv64Retrying { IPv64Client.get(ctx).hc2.channels.get(id) }
@@ -197,7 +199,7 @@ fun ChannelSetupView(navController: NavHostController, mainPadding: PaddingValue
 
     fun sendTest(target: Hc2Channel, closeAfter: Boolean) {
         val id = target.id ?: return
-        spinnerText = "Sending test..."
+        spinnerText = AppStrings.get(R.string.app_sending_test)
         scope.launch {
             try {
                 val result = ipv64Retrying { IPv64Client.get(ctx).hc2.channels.test(id) }
@@ -241,7 +243,7 @@ fun ChannelSetupView(navController: NavHostController, mainPadding: PaddingValue
                 close()
                 return
             }
-            spinnerText = "Saving..."
+            spinnerText = AppStrings.get(R.string.app_saving)
             scope.launch {
                 try {
                     ipv64Retrying { client.hc2.channels.update(id, update) }
@@ -267,7 +269,7 @@ fun ChannelSetupView(navController: NavHostController, mainPadding: PaddingValue
                 notifyDown = notifyDown,
                 notifyUp = notifyUp
             )
-            spinnerText = "Creating channel..."
+            spinnerText = AppStrings.get(R.string.app_chs_creating)
             scope.launch {
                 try {
                     val created = ipv64Retrying { client.hc2.channels.create(input) }
@@ -288,7 +290,7 @@ fun ChannelSetupView(navController: NavHostController, mainPadding: PaddingValue
 
     fun delete() {
         val id = channel?.id ?: return
-        spinnerText = "Deleting..."
+        spinnerText = AppStrings.get(R.string.app_deleting)
         scope.launch {
             try {
                 ipv64Retrying { IPv64Client.get(ctx).hc2.channels.delete(id) }
@@ -335,7 +337,7 @@ fun ChannelSetupView(navController: NavHostController, mainPadding: PaddingValue
                             close()
                         }
                     }) {
-                        Icon(painter = painterResource(id = R.drawable.arrow_back_24px), contentDescription = "Back")
+                        Icon(painter = painterResource(id = R.drawable.arrow_back_24px), contentDescription = stringResource(R.string.app_back))
                     }
                 },
                 actions = {
@@ -344,15 +346,15 @@ fun ChannelSetupView(navController: NavHostController, mainPadding: PaddingValue
                             onClick = { sendTest(loadedChannel, closeAfter = false) },
                             enabled = !awaitingVerification
                         ) {
-                            Icon(painter = painterResource(id = R.drawable.send_24px), contentDescription = "Send test")
+                            Icon(painter = painterResource(id = R.drawable.send_24px), contentDescription = stringResource(R.string.app_send_test))
                         }
                         IconButton(onClick = { showDeleteConfirm = true }) {
-                            Icon(painter = painterResource(id = R.drawable.delete_24px), contentDescription = "Delete")
+                            Icon(painter = painterResource(id = R.drawable.delete_24px), contentDescription = stringResource(R.string.app_delete))
                         }
                     }
                     if (formVisible) {
                         IconButton(onClick = { save() }) {
-                            Icon(painter = painterResource(id = R.drawable.save_24px), contentDescription = "Save")
+                            Icon(painter = painterResource(id = R.drawable.save_24px), contentDescription = stringResource(R.string.app_save))
                         }
                     }
                 }
@@ -374,7 +376,7 @@ fun ChannelSetupView(navController: NavHostController, mainPadding: PaddingValue
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 if (list != null && list.isEmpty()) {
-                    item(key = "empty") { Text("No channel types available.") }
+                    item(key = "empty") { Text(stringResource(R.string.app_chs_no_types)) }
                 }
                 if (!list.isNullOrEmpty()) {
                     item(key = "types") {
@@ -420,38 +422,38 @@ fun ChannelSetupView(navController: NavHostController, mainPadding: PaddingValue
                         )
                         Text(
                             (loadedChannel.typeLabel ?: loadedChannel.type.orEmpty()) +
-                                    if (isThisDevice) " · This device" else "",
+                                    if (isThisDevice) " · " + stringResource(R.string.app_ch_this_device) else "",
                             style = MaterialTheme.typography.titleSmall,
                             modifier = Modifier.padding(start = 8.dp)
                         )
                     }
                 }
 
-                FormSection("General") {
+                FormSection(stringResource(R.string.app_chs_general)) {
                     OutlinedTextField(
                         value = name,
                         onValueChange = { name = it },
-                        label = { Text("Name *") },
+                        label = { Text(stringResource(R.string.app_chs_name)) },
                         singleLine = true,
                         isError = showValidation && name.isBlank(),
-                        supportingText = if (showValidation && name.isBlank()) ({ Text("Required") }) else null,
+                        supportingText = if (showValidation && name.isBlank()) ({ Text(stringResource(R.string.app_required)) }) else null,
                         textStyle = MaterialTheme.typography.bodyMedium,
                         modifier = Modifier.fillMaxWidth()
                     )
-                    ChannelSwitchRow(title = "Enabled", checked = enabled, onCheckedChange = { enabled = it })
+                    ChannelSwitchRow(title = stringResource(R.string.app_ch_enabled), checked = enabled, onCheckedChange = { enabled = it })
                     ChannelSwitchRow(
-                        title = "Default channel",
-                        subtitle = "Checks without explicit channels notify default channels.",
+                        title = stringResource(R.string.app_chs_default),
+                        subtitle = stringResource(R.string.app_chs_default_sub),
                         checked = isDefault,
                         onCheckedChange = { isDefault = it }
                     )
                     ChannelSwitchRow(
-                        title = "Notify when a check goes down",
+                        title = stringResource(R.string.app_notify_down),
                         checked = notifyDown,
                         onCheckedChange = { notifyDown = it }
                     )
                     ChannelSwitchRow(
-                        title = "Notify when a check recovers",
+                        title = stringResource(R.string.app_notify_up),
                         checked = notifyUp,
                         onCheckedChange = { notifyUp = it }
                     )
@@ -459,11 +461,11 @@ fun ChannelSetupView(navController: NavHostController, mainPadding: PaddingValue
                 }
 
                 val sectionTitle = selectedType?.label?.takeIf { it.isNotBlank() }
-                    ?: loadedChannel?.typeLabel?.takeIf { it.isNotBlank() } ?: "Settings"
+                    ?: loadedChannel?.typeLabel?.takeIf { it.isNotBlank() } ?: stringResource(R.string.app_settings)
                 if (selectedType == null && editMode) {
                     FormSection(sectionTitle) {
                         Text(
-                            "The settings of this channel type can only be changed at ipv64.net.",
+                            stringResource(R.string.app_chs_settings_web),
                             style = MaterialTheme.typography.bodySmall
                         )
                     }
@@ -488,7 +490,7 @@ fun ChannelSetupView(navController: NavHostController, mainPadding: PaddingValue
 
                 if (!editMode && selectedType?.needsVerification == true) {
                     Text(
-                        "After creating the channel, a verification code will be sent to confirm it.",
+                        stringResource(R.string.app_chs_after_create),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -525,20 +527,20 @@ fun ChannelSetupView(navController: NavHostController, mainPadding: PaddingValue
     askTestFor?.let { target ->
         AlertDialog(
             icon = { Icon(painter = painterResource(id = R.drawable.send_24px), contentDescription = null) },
-            title = { Text("Channel saved") },
-            text = { Text("Send a test notification to “${target.displayName}” now?") },
+            title = { Text(stringResource(R.string.app_chs_saved)) },
+            text = { Text(stringResource(R.string.app_chs_ask_test, target.displayName)) },
             onDismissRequest = { },
             confirmButton = {
                 TextButton(onClick = {
                     askTestFor = null
                     sendTest(target, closeAfter = true)
-                }) { Text("Send test") }
+                }) { Text(stringResource(R.string.app_send_test)) }
             },
             dismissButton = {
                 TextButton(onClick = {
                     askTestFor = null
                     close()
-                }) { Text("Later") }
+                }) { Text(stringResource(R.string.app_later)) }
             }
         )
     }
@@ -546,11 +548,10 @@ fun ChannelSetupView(navController: NavHostController, mainPadding: PaddingValue
     if (showDeleteConfirm) {
         val target = loadedChannel
         ConfirmDialog(
-            title = "Delete channel?",
-            text = "“${target?.displayName.orEmpty()}” will be deleted. Checks using only this channel will notify " +
-                    "default channels instead." +
-                    if (isThisDevice) " This device will no longer receive push notifications." else "",
-            confirmLabel = "Delete",
+            title = stringResource(R.string.app_chs_delete_title),
+            text = stringResource(R.string.app_chs_delete_text, target?.displayName.orEmpty()) +
+                    if (isThisDevice) stringResource(R.string.app_chs_delete_device) else "",
+            confirmLabel = stringResource(R.string.app_delete),
             destructive = true,
             onConfirm = {
                 showDeleteConfirm = false
@@ -570,8 +571,8 @@ fun ChannelSetupView(navController: NavHostController, mainPadding: PaddingValue
 private fun ChannelTypeRow(type: Hc2ChannelType, onClick: () -> Unit) {
     val isApp = type.type == HC2_CHANNEL_TYPE_APP
     ListRow(
-        title = if (isApp) "IPv64 App (this device)" else type.label?.takeIf { it.isNotBlank() } ?: type.type.orEmpty(),
-        subtitle = if (type.needsVerification == true) "Needs verification" else null,
+        title = if (isApp) stringResource(R.string.app_chs_app_type) else type.label?.takeIf { it.isNotBlank() } ?: type.type.orEmpty(),
+        subtitle = if (type.needsVerification == true) stringResource(R.string.app_chs_needs_verification) else null,
         icon = channelTypeIcon(type.type),
         onClick = onClick
     )
@@ -586,12 +587,12 @@ private fun VerificationNeededCard(onVerify: () -> Unit) {
         colors = CardDefaults.cardColors(containerColor = orange.copy(alpha = 0.15f))
     ) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Not verified", style = MaterialTheme.typography.titleSmall, color = orange)
+            Text(stringResource(R.string.app_ch_not_verified), style = MaterialTheme.typography.titleSmall, color = orange)
             Text(
-                "This channel won't receive notifications and can't be tested until it is verified.",
+                stringResource(R.string.app_chs_unverified_text),
                 style = MaterialTheme.typography.bodySmall
             )
-            OutlinedButton(onClick = onVerify) { Text("Verify now") }
+            OutlinedButton(onClick = onVerify) { Text(stringResource(R.string.app_verify_now)) }
         }
     }
 }

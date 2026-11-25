@@ -1,5 +1,7 @@
 package de.rpicloud.ipv64net.main.views.monitoring
 
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.Modifier
 import de.rpicloud.ipv64net.main.views.common.GroupGap
@@ -54,7 +56,7 @@ fun OfflinePagesView(navController: NavHostController, mainPadding: PaddingValue
         req.notAvailable = null
         req.launch(
             scope,
-            spinner = if (pull || pages != null) null else "Loading...",
+            spinner = if (pull || pages != null) null else ctx.getString(R.string.mon_loading),
             retry = { load(true) },
             planGate = true,
             onFinally = { refreshing = false }
@@ -65,6 +67,7 @@ fun OfflinePagesView(navController: NavHostController, mainPadding: PaddingValue
 
     LaunchedEffect(Unit) { load() }
 
+    val emptyText = stringResource(R.string.mon_op_empty)
     ScreenScaffold(
         title = Tabs.getLabel(Tab.offline_pages),
         navController = navController,
@@ -73,20 +76,19 @@ fun OfflinePagesView(navController: NavHostController, mainPadding: PaddingValue
             if (req.notAvailable == null) {
                 FloatingActionButton(
                     onClick = { navController.navigateWithArgs(Tab.offline_page_edit, NavKeys.SELECTED_OFFLINE_PAGE_ID to null) }
-                ) { Icon(painter = painterResource(R.drawable.add_24px), contentDescription = "New offline page") }
+                ) { Icon(painter = painterResource(R.drawable.add_24px), contentDescription = stringResource(R.string.mon_op_new)) }
             }
         }
     ) {
         val unavailable = req.notAvailable
         if (unavailable != null) {
-            NotAvailableView("Offline pages", unavailable)
+            NotAvailableView(stringResource(R.string.mon_op_title), unavailable)
         } else {
             RefreshableList(refreshing = refreshing, onRefresh = { load(true, true) }, verticalArrangement = Arrangement.spacedBy(0.dp)) {
                 item(key = "hint") {
                     Text(
                         modifier = Modifier.padding(bottom = GroupGap),
-                        text =
-                        "Offline pages are shown instead of an error while a failover rule points to them.",
+                        text = stringResource(R.string.mon_op_hint),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -94,7 +96,7 @@ fun OfflinePagesView(navController: NavHostController, mainPadding: PaddingValue
                 groupedItemsOrEmpty(
                     items = pages.orEmpty(),
                     loaded = pages != null,
-                    emptyText = "No offline pages yet.",
+                    emptyText = emptyText,
                     key = "offline_pages"
                 ) { page ->
                     OfflinePageItem(page) {
@@ -109,13 +111,14 @@ fun OfflinePagesView(navController: NavHostController, mainPadding: PaddingValue
 
 @Composable
 private fun OfflinePageItem(page: OfflinePage, onClick: (OfflinePage) -> Unit) {
-    val meta = "${page.views ?: 0} views" + if (page.iconUrl.isNullOrBlank()) "" else " · with logo"
+    val views = pluralStringResource(R.plurals.mon_op_views, (page.views ?: 0).toInt(), page.views ?: 0)
+    val meta = if (page.iconUrl.isNullOrBlank()) views else views + stringResource(R.string.mon_op_with_logo)
     ListRow(
-        title = page.name?.takeIf { it.isNotBlank() } ?: "Offline page",
+        title = page.name?.takeIf { it.isNotBlank() } ?: stringResource(R.string.mon_op_page),
         subtitle = (page.domain?.takeIf { it.isNotBlank() }?.let { "$it\n" }.orEmpty()) + meta,
         trailing = when {
-            page.active == true -> ({ StatusChip("Live", colorResource(R.color.ipv64_red)) })
-            page.inUseByPolicy != null -> ({ StatusChip("In use", colorResource(R.color.ipv64_green)) })
+            page.active == true -> ({ StatusChip(stringResource(R.string.mon_op_live), colorResource(R.color.ipv64_red)) })
+            page.inUseByPolicy != null -> ({ StatusChip(stringResource(R.string.mon_op_in_use), colorResource(R.color.ipv64_green)) })
             else -> null
         },
         onClick = { onClick(page) }

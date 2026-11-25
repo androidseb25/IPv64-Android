@@ -25,6 +25,7 @@ import de.rpicloud.ipv64net.main.views.common.ListRow
 import de.rpicloud.ipv64net.main.views.common.ScreenScaffold
 import de.rpicloud.ipv64net.models.Tab
 import de.rpicloud.ipv64net.models.Tabs
+import androidx.compose.ui.res.stringResource
 
 @Composable
 fun AboutView(navController: NavHostController, mainPadding: PaddingValues) {
@@ -36,62 +37,55 @@ fun AboutView(navController: NavHostController, mainPadding: PaddingValues) {
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             item {
-                ListGroup(title = "Help") {
+                ListGroup(title = stringResource(R.string.app_about_help)) {
                     ListRow(
-                        title = "IP differs",
-                        subtitle = "The A or AAAA record doesn't match your current IP.",
+                        title = stringResource(R.string.app_about_ip_differs),
+                        subtitle = stringResource(R.string.app_about_ip_differs_hint),
                         leading = { StatusDot(R.color.ipv64_red) }
                     )
                     GroupDivider()
                     ListRow(
-                        title = "IP matches",
-                        subtitle = "The A and AAAA records match your current IP.",
+                        title = stringResource(R.string.app_about_ip_matches),
+                        subtitle = stringResource(R.string.app_about_ip_matches_hint),
                         leading = { StatusDot(R.color.ipv64_green) }
                     )
                     GroupDivider()
                     ListRow(
-                        title = "IP unknown",
-                        subtitle = "Your current IP couldn't be determined.",
+                        title = stringResource(R.string.app_about_ip_unknown),
+                        subtitle = stringResource(R.string.app_about_ip_unknown_hint),
                         leading = { StatusDot(R.color.ipv64_gray) }
                     )
                     GroupDivider()
                     ListRow(
-                        title = "No IP",
-                        subtitle = "The domain has no A or AAAA record yet.",
+                        title = stringResource(R.string.app_about_no_ip),
+                        subtitle = stringResource(R.string.app_about_no_ip_hint),
                         leading = { StatusDot(R.color.ipv64_gray) }
                     )
                 }
             }
             item {
-                ListGroup(title = "What is IPv64.net?") {
-                    TextBlock(
-                        "IPv64 is of course not a new Internet Protocol (64), but simply a deduplicated short form of IPv6 and IPv4. On the IPv64 site you will find a Dynamic DNS service (DynDNS) and many other useful tools for your daily internet experience.\n\nWith the dynamic DNS service of IPv64 you can register and use free subdomains. The update of the domain is done automatically by your own router or alternative hardware / software. Besides updating IP addresses, simple Let's Encrypt DNS challenges are also possible.\n\nOwn domains can be added and benefit from all IPv64.net features like DynDNS services, GEO load balancing, DDoS protection, DynDNS2 and SSL encryption."
-                    )
+                ListGroup(title = stringResource(R.string.app_about_what_title)) {
+                    TextBlock(stringResource(R.string.app_about_what_text))
                 }
             }
             item {
-                ListGroup(title = "Contact") {
-                    TextBlock(
-                        "x64 GmbH\nAm Eisenstein 10\n45470 Mülheim an der Ruhr, Germany\n\n" +
-                                "Managing director: Dennis Schröder\n" +
-                                "Registry court: Amtsgericht Duisburg · HRB 35106\n" +
-                                "VAT ID: DE350434683"
-                    )
+                ListGroup(title = stringResource(R.string.app_about_contact)) {
+                    TextBlock(stringResource(R.string.app_about_contact_text))
                     GroupDivider()
-                    ListRow("Email", subtitle = "info@ipv64.net", onClick = { openUrl(context, "mailto:info@ipv64.net") })
+                    ListRow(stringResource(R.string.app_about_email), subtitle = "info@ipv64.net", onClick = { openUrl(context, "mailto:info@ipv64.net") })
                     GroupDivider()
-                    ListRow("Product support", subtitle = "v64.tech", onClick = { openUrl(context, "https://v64.tech") })
+                    ListRow(stringResource(R.string.app_about_support), subtitle = "v64.tech", onClick = { openUrl(context, "https://v64.tech") })
                     GroupDivider()
-                    ListRow("Legal notice", onClick = { openUrl(context, "https://node64.de/imprint/") })
+                    ListRow(stringResource(R.string.app_about_legal), onClick = { openUrl(context, "https://node64.de/imprint/") })
                 }
             }
             item {
-                ListGroup(title = "About the App") {
-                    TextBlock("This app was created with the help of the Raspberry Pi Cloud community. All rights reserved by Dennis Schröder.")
+                ListGroup(title = stringResource(R.string.app_about_app_title)) {
+                    TextBlock(stringResource(R.string.app_about_app_text))
                     GroupDivider()
-                    ListRow("Visit the project on GitHub", onClick = { openUrl(context, "https://github.com/androidseb25/IPv64-Android") })
+                    ListRow(stringResource(R.string.app_about_github_project), onClick = { openUrl(context, "https://github.com/androidseb25/IPv64-Android") })
                     GroupDivider()
-                    ListRow("Visit androidseb25 on GitHub", onClick = { openUrl(context, "https://github.com/androidseb25") })
+                    ListRow(stringResource(R.string.app_about_github_author), onClick = { openUrl(context, "https://github.com/androidseb25") })
                 }
             }
         }

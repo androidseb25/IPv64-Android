@@ -1,5 +1,7 @@
 package de.rpicloud.ipv64net.main.views.network
 
+import de.rpicloud.ipv64net.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.rememberScrollState
@@ -39,9 +41,9 @@ fun CdnMappingDialog(
     if (records.isEmpty()) {
         AlertDialog(
             onDismissRequest = onDismiss,
-            title = { Text("Add port mapping") },
-            text = { Text("No record runs through the CDN yet. Enable the CDN for an A or AAAA record first.") },
-            confirmButton = { TextButton(onClick = onDismiss) { Text("OK") } }
+            title = { Text(stringResource(R.string.net_map_add_title)) },
+            text = { Text(stringResource(R.string.net_map_no_record)) },
+            confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.net_ok)) } }
         )
         return
     }
@@ -54,17 +56,19 @@ fun CdnMappingDialog(
     var targetError by remember { mutableStateOf<String?>(null) }
     var listenError by remember { mutableStateOf<String?>(null) }
 
+    val portErr = stringResource(R.string.net_map_port_err)
+    val listenErrText = stringResource(R.string.net_map_listen_err, LISTEN_PORTS.first, LISTEN_PORTS.last)
     fun submit() {
         val target = parsePort(targetPort)
         if (target == null) {
-            targetError = "Enter a port between 1 and 65535."
+            targetError = portErr
             return
         }
         var listen: Int? = null
         if (listenPort.isNotBlank()) {
             listen = parsePort(listenPort, LISTEN_PORTS)
             if (listen == null) {
-                listenError = "Enter a port between ${LISTEN_PORTS.first} and ${LISTEN_PORTS.last} or leave it empty."
+                listenError = listenErrText
                 return
             }
         }
@@ -80,43 +84,43 @@ fun CdnMappingDialog(
         )
     }
 
-    ActionSheet(title = "Add port mapping", onDismiss = onDismiss, confirmLabel = "Add", onConfirm = { submit() }) {
+    ActionSheet(title = stringResource(R.string.net_map_add_title), onDismiss = onDismiss, confirmLabel = stringResource(R.string.net_add), onConfirm = { submit() }) {
         Text(
-            "Forwards a public port of the CDN server to a port on your server.",
+            stringResource(R.string.net_map_intro),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
-        SectionHeader("Target")
+        SectionHeader(stringResource(R.string.net_map_target))
         FormDropdown(
-            label = "Target record",
+            label = stringResource(R.string.net_map_target_record),
             value = record,
             options = records,
             labelOf = { it.cdnTitle() },
             onSelect = { record = it }
         )
         FormNumberField(
-            label = "Port on your server",
+            label = stringResource(R.string.net_map_target_port),
             value = targetPort,
             onValue = { targetPort = it; targetError = null },
             supporting = targetError
         )
         FormDropdown(
-            label = "Protocol",
+            label = stringResource(R.string.net_map_protocol),
             value = transport,
             options = CdnTransport.entries.toList(),
             labelOf = { it.transportLabel() },
             onSelect = { transport = it }
         )
-        SectionHeader("Optional")
+        SectionHeader(stringResource(R.string.net_optional))
         FormNumberField(
-            label = "Public port (optional)",
+            label = stringResource(R.string.net_map_public_port),
             value = listenPort,
             onValue = { listenPort = it; listenError = null },
             supporting = listenError
-                ?: "${LISTEN_PORTS.first}-${LISTEN_PORTS.last}. A free port is assigned if empty."
+                ?: stringResource(R.string.net_map_public_hint, LISTEN_PORTS.first, LISTEN_PORTS.last)
         )
         FormTextField(
-            label = "Name (optional)",
+            label = stringResource(R.string.net_name_optional),
             value = name,
             onValue = { name = it }
         )

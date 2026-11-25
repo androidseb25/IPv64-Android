@@ -6,6 +6,8 @@ import de.sr.ipv64.model.Me
 import de.sr.ipv64.model.MeUsage
 import de.sr.ipv64.model.UsageCounter
 import kotlin.math.ceil
+import de.rpicloud.ipv64net.R
+import androidx.annotation.StringRes
 
 /** Preisübersicht von IPv64.net (Button "View plans" in NotAvailableView). */
 const val IPV64_PLANS_URL = "https://ipv64.net/pricing"
@@ -14,10 +16,12 @@ const val IPV64_PLANS_URL = "https://ipv64.net/pricing"
  * Funktionen, deren Verfügbarkeit vom Plan abhängt; Zähler aus `account.me().usage`:
  * FAILOVER → MeUsage.failoverPolicies, CDN → MeUsage.cdnDomains, DNS64 → MeUsage.dns64Clients.
  */
-enum class PlanFeature(val label: String) {
-    FAILOVER("DNS failover"),
-    CDN("CDN"),
-    DNS64("DNS64");
+enum class PlanFeature(@StringRes private val labelRes: Int) {
+    FAILOVER(R.string.app_tab_failover),
+    CDN(R.string.app_feature_cdn),
+    DNS64(R.string.app_tab_dns64);
+
+    val label: String get() = AppStrings.get(labelRes)
 
     /** Zugehöriger Zähler (null, wenn der Server ihn nicht liefert). */
     fun counter(usage: MeUsage?): UsageCounter? = when (this) {
@@ -79,6 +83,6 @@ fun IPv64Exception.isLimitReached(): Boolean =
 
 /** Lesbarer Grund einer Plan-Ablehnung (Servertext oder Standardtext). */
 fun IPv64Exception.planRestrictionText(): String =
-    (this as? IPv64ApiException)?.detail?.takeIf { it.isNotBlank() } ?: "This feature is not available on your plan."
+    (this as? IPv64ApiException)?.detail?.takeIf { it.isNotBlank() } ?: AppStrings.get(R.string.app_feature_not_in_plan)
 
 private val PLAN_HINTS = listOf("limit", "plan", "package", "paket", "tarif", "upgrade", "feature", "not available", "not included")

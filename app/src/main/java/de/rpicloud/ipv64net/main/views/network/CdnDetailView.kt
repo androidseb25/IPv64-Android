@@ -1,5 +1,6 @@
 package de.rpicloud.ipv64net.main.views.network
 
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -136,7 +137,7 @@ fun CdnDetailView(navController: NavHostController, mainPadding: PaddingValues) 
             )
             when {
                 result == null ->
-                    req.message("Still working", "The CDN needs longer than expected. Pull down to refresh later.")
+                    req.message(ctx.getString(R.string.net_cdn_still_working), ctx.getString(R.string.net_cdn_takes_longer))
 
                 result.detail == null -> {
                     // Domain ist aus dem CDN entfernt
@@ -167,7 +168,7 @@ fun CdnDetailView(navController: NavHostController, mainPadding: PaddingValues) 
         req.notAvailable = null
         req.launch(
             scope,
-            spinner = if (pull || detail != null || listItem != null) null else "Loading...",
+            spinner = if (pull || detail != null || listItem != null) null else ctx.getString(R.string.net_loading),
             retry = { load(true) },
             planGate = true,
             onFinally = { refreshing = false }
@@ -189,14 +190,14 @@ fun CdnDetailView(navController: NavHostController, mainPadding: PaddingValues) 
 
     fun loadRecords() {
         val t = token ?: return
-        req.launch(scope, spinner = "Loading records...", retry = { loadRecords() }) {
+        req.launch(scope, spinner = ctx.getString(R.string.net_cdn_loading_records), retry = { loadRecords() }) {
             records = ipv64Retrying { IPv64Client.get(ctx).cdn.records(t) }
         }
     }
 
     fun loadAccessList() {
         val t = token ?: return
-        req.launch(scope, spinner = "Loading access list...", retry = { loadAccessList() }) {
+        req.launch(scope, spinner = ctx.getString(R.string.net_cdn_loading_acl), retry = { loadAccessList() }) {
             accessList = ipv64Retrying { IPv64Client.get(ctx).cdn.accessList(t) }
         }
     }
@@ -211,6 +212,8 @@ fun CdnDetailView(navController: NavHostController, mainPadding: PaddingValues) 
     LaunchedEffect(busy) { if (busy) track() }
 
     val shown: CdnDomain? = detail?.toCdnDomain() ?: listItem
+    val acl = detail?.proxy?.accessList
+    val aclText = if (acl?.enabled == true) stringResource(R.string.net_cdn_acl_active, acl.mode.accessModeLabel()) else stringResource(R.string.net_cdn_acl_off)
     val enabled = !req.isBusy && detail != null
     // Schalter und Menüaktionen, die mit einer laufenden Aufgabe des CDN-Bots kollidieren, sind währenddessen gesperrt
     val taskRunning = detail?.isBusy() == true
@@ -224,25 +227,25 @@ fun CdnDetailView(navController: NavHostController, mainPadding: PaddingValues) 
             IconButton(
                 enabled = enabled,
                 onClick = { navController.navigateWithArgs(Tab.cdn_settings, NavKeys.SELECTED_CDN_TOKEN to token) }
-            ) { Icon(painter = painterResource(R.drawable.edit_24px), contentDescription = "Settings") }
+            ) { Icon(painter = painterResource(R.drawable.edit_24px), contentDescription = stringResource(R.string.net_settings)) }
             Box {
                 IconButton(enabled = enabled, onClick = { menuOpen = true }) {
-                    Icon(painter = painterResource(R.drawable.more_vert_24px), contentDescription = "More")
+                    Icon(painter = painterResource(R.drawable.more_vert_24px), contentDescription = stringResource(R.string.net_more))
                 }
                 DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                    DropdownMenuItem(text = { Text("Redeploy configuration") }, enabled = configEnabled, onClick = {
+                    DropdownMenuItem(text = { Text(stringResource(R.string.net_cdn_redeploy)) }, enabled = configEnabled, onClick = {
                         menuOpen = false
-                        act("Redeploying...", always = true) { api, t -> ipv64Retrying { api.cdn.redeploy(t) } }
+                        act(ctx.getString(R.string.net_cdn_redeploying), always = true) { api, t -> ipv64Retrying { api.cdn.redeploy(t) } }
                     })
-                    DropdownMenuItem(text = { Text("Move to another server") }, enabled = configEnabled, onClick = {
+                    DropdownMenuItem(text = { Text(stringResource(R.string.net_cdn_move_menu)) }, enabled = configEnabled, onClick = {
                         menuOpen = false
                         confirm = CdnConfirm.Move
                     })
-                    DropdownMenuItem(text = { Text("Reset traffic counters") }, onClick = {
+                    DropdownMenuItem(text = { Text(stringResource(R.string.net_cdn_reset_traffic_menu)) }, onClick = {
                         menuOpen = false
                         confirm = CdnConfirm.ResetTraffic
                     })
-                    DropdownMenuItem(text = { Text("Remove from CDN") }, enabled = configEnabled, onClick = {
+                    DropdownMenuItem(text = { Text(stringResource(R.string.net_cdn_remove_menu)) }, enabled = configEnabled, onClick = {
                         menuOpen = false
                         confirm = CdnConfirm.Delete
                     })
@@ -252,7 +255,7 @@ fun CdnDetailView(navController: NavHostController, mainPadding: PaddingValues) 
     ) {
         val unavailable = req.notAvailable
         when {
-            token == null -> EmptyState("CDN domain not found.")
+            token == null -> EmptyState(stringResource(R.string.net_cdn_not_found))
             unavailable != null -> NotAvailableView(PlanFeature.CDN.label, unavailable)
             shown == null -> Box(modifier = Modifier)
             else -> RefreshableList(
@@ -270,17 +273,17 @@ fun CdnDetailView(navController: NavHostController, mainPadding: PaddingValues) 
                             lockTasks = taskRunning,
                             onToggleProxy = {
                                 if (detail.proxy?.state == CdnProxyState.ON) {
-                                    act("Switching proxy off...", always = true) { api, t ->
+                                    act(ctx.getString(R.string.net_cdn_proxy_off), always = true) { api, t ->
                                         ipv64Retrying { api.cdn.disableProxy(t) }
                                     }
                                 } else {
-                                    act("Switching proxy on...", always = true) { api, t ->
+                                    act(ctx.getString(R.string.net_cdn_proxy_on), always = true) { api, t ->
                                         ipv64Retrying { api.cdn.enableProxy(t) }
                                     }
                                 }
                             },
                             onRenewCertificate = {
-                                act("Renewing certificate...", always = true) { api, t ->
+                                act(ctx.getString(R.string.net_cdn_renewing), always = true) { api, t ->
                                     ipv64Retrying { api.cdn.renewCertificate(t) }
                                 }
                             },
@@ -297,11 +300,11 @@ fun CdnDetailView(navController: NavHostController, mainPadding: PaddingValues) 
                             lockTasks = taskRunning,
                             onTogglePortmapper = {
                                 if (detail.portmapper?.state == CdnPortmapperState.ON) {
-                                    act("Switching port mapper off...", always = true) { api, t ->
+                                    act(ctx.getString(R.string.net_cdn_pm_off), always = true) { api, t ->
                                         ipv64Retrying { api.cdn.disablePortmapper(t) }
                                     }
                                 } else {
-                                    act("Switching port mapper on...", always = true) { api, t ->
+                                    act(ctx.getString(R.string.net_cdn_pm_on), always = true) { api, t ->
                                         ipv64Retrying { api.cdn.enablePortmapper(t) }
                                     }
                                 }
@@ -311,7 +314,7 @@ fun CdnDetailView(navController: NavHostController, mainPadding: PaddingValues) 
                                 if (records != null) showMappingDialog = true
                                 else {
                                     val t = token
-                                    if (t != null) req.launch(scope, spinner = "Loading records...") {
+                                    if (t != null) req.launch(scope, spinner = ctx.getString(R.string.net_cdn_loading_records)) {
                                         records = ipv64Retrying { IPv64Client.get(ctx).cdn.records(t) }
                                         showMappingDialog = true
                                     }
@@ -334,11 +337,9 @@ fun CdnDetailView(navController: NavHostController, mainPadding: PaddingValues) 
                         onDisable = { confirm = CdnConfirm.DisableRecord(it) }
                     )
 
-                    val acl = detail.proxy?.accessList
                     cdnAccessListSection(
                         entries = accessList,
-                        settingsText = if (acl?.enabled == true) "Active. ${acl.mode.accessModeLabel()}."
-                        else "Currently switched off. Turn it on in the settings.",
+                        settingsText = aclText,
                         expanded = accessExpanded,
                         enabled = !req.isBusy,
                         onToggle = {
@@ -357,57 +358,53 @@ fun CdnDetailView(navController: NavHostController, mainPadding: PaddingValues) 
     // ---- Bestätigungen ----
     when (val c = confirm) {
         CdnConfirm.Move -> ConfirmDialog(
-            title = "Move to another server?",
-            text = "The domain is moved to another CDN server. The IP addresses of the CDN change and DNS " +
-                    "caches may keep pointing to the old server for a while.",
-            confirmLabel = "Move",
+            title = stringResource(R.string.net_cdn_move_title),
+            text = stringResource(R.string.net_cdn_move_text),
+            confirmLabel = stringResource(R.string.net_move),
             destructive = true,
             onConfirm = {
                 confirm = null
-                act("Moving...", always = true) { api, t -> ipv64Retrying { api.cdn.move(t) } }
+                act(ctx.getString(R.string.net_cdn_moving), always = true) { api, t -> ipv64Retrying { api.cdn.move(t) } }
             },
             onDismiss = { confirm = null }
         )
 
         CdnConfirm.ResetTraffic -> ConfirmDialog(
-            title = "Reset traffic counters?",
-            text = "The traffic counters of this domain are set back to zero. This cannot be undone.",
-            confirmLabel = "Reset",
+            title = stringResource(R.string.net_cdn_reset_title),
+            text = stringResource(R.string.net_cdn_reset_text),
+            confirmLabel = stringResource(R.string.net_reset),
             destructive = true,
             onConfirm = {
                 confirm = null
-                act("Resetting...") { api, t -> ipv64Retrying { api.cdn.resetTraffic(t) } }
+                act(ctx.getString(R.string.net_cdn_resetting)) { api, t -> ipv64Retrying { api.cdn.resetTraffic(t) } }
             },
             onDismiss = { confirm = null }
         )
 
         CdnConfirm.Delete -> ConfirmDialog(
-            title = "Remove from CDN?",
-            text = "\"${shown?.displayName().orEmpty()}\" is removed from the CDN with its port mappings and " +
-                    "access list. The CDN must be disabled for all records first, otherwise the server rejects " +
-                    "this. This cannot be undone.",
-            confirmLabel = "Remove",
+            title = stringResource(R.string.net_cdn_remove_title),
+            text = stringResource(R.string.net_cdn_remove_text, shown?.displayName().orEmpty()),
+            confirmLabel = stringResource(R.string.net_remove),
             destructive = true,
             requireTyping = shown?.domain,
             onConfirm = {
                 confirm = null
-                act("Removing...", always = true) { api, t -> ipv64Retrying { api.cdn.delete(t) } }
+                act(ctx.getString(R.string.net_cdn_removing), always = true) { api, t -> ipv64Retrying { api.cdn.delete(t) } }
             },
             onDismiss = { confirm = null }
         )
 
         is CdnConfirm.DisableRecord -> ConfirmDialog(
-            title = "Deliver record directly?",
-            text = "${c.record.cdnTitle()} is no longer routed through the CDN. Visitors reach your server " +
-                    "directly again once DNS caches expire, and your server's IP address becomes visible.",
-            confirmLabel = "Disable CDN",
+            title = stringResource(R.string.net_cdn_direct_title),
+            text = stringResource(R.string.net_cdn_direct_text, c.record.cdnTitle()),
+            confirmLabel = stringResource(R.string.net_cdn_disable),
             destructive = true,
             onConfirm = {
                 confirm = null
                 val ref = c.record.cdnRef()
                 val t = token
                 if (ref != null && t != null) {
-                    req.launch(scope, spinner = "Updating record...") {
+                    req.launch(scope, spinner = ctx.getString(R.string.net_cdn_updating_record)) {
                         upsertRecord(ipv64Retrying { IPv64Client.get(ctx).cdn.disableRecord(t, ref) })
                         domainChanged()
                         track()
@@ -418,16 +415,16 @@ fun CdnDetailView(navController: NavHostController, mainPadding: PaddingValues) 
         )
 
         is CdnConfirm.DeleteMapping -> ConfirmDialog(
-            title = "Delete port mapping?",
-            text = "Public port ${c.mapping.listenPort ?: "–"} no longer forwards to port ${c.mapping.targetPort ?: "–"}.",
-            confirmLabel = "Delete",
+            title = stringResource(R.string.net_cdn_del_map_title),
+            text = stringResource(R.string.net_cdn_del_map_text, c.mapping.listenPort?.toString() ?: "–", c.mapping.targetPort?.toString() ?: "–"),
+            confirmLabel = stringResource(R.string.net_delete),
             destructive = true,
             onConfirm = {
                 confirm = null
                 val id = c.mapping.id
                 val t = token
                 if (id != null && t != null) {
-                    req.launch(scope, spinner = "Deleting...") {
+                    req.launch(scope, spinner = ctx.getString(R.string.net_cdn_deleting)) {
                         ipv64Retrying { IPv64Client.get(ctx).cdn.deleteMapping(t, id) }
                         CdnDetailStore.get(t)?.let { store(it.copy(mappings = it.mappings.filterNot { m -> m.id == id })) }
                     }
@@ -437,17 +434,16 @@ fun CdnDetailView(navController: NavHostController, mainPadding: PaddingValues) 
         )
 
         is CdnConfirm.RemoveAddress -> ConfirmDialog(
-            title = "Remove address?",
-            text = "\"${c.entry.label()}\" is removed from the access list. Depending on the list mode, this " +
-                    "address may lose access to the site, or it may be blocked, which can lock you out.",
-            confirmLabel = "Remove",
+            title = stringResource(R.string.net_cdn_rm_addr_title),
+            text = stringResource(R.string.net_cdn_rm_addr_text, c.entry.label()),
+            confirmLabel = stringResource(R.string.net_remove),
             destructive = true,
             onConfirm = {
                 confirm = null
                 val id = c.entry.id
                 val t = token
                 if (id != null && t != null) {
-                    req.launch(scope, spinner = "Removing...") {
+                    req.launch(scope, spinner = ctx.getString(R.string.net_cdn_removing)) {
                         ipv64Retrying { IPv64Client.get(ctx).cdn.removeAccessListEntry(t, id.toString()) }
                         accessList = accessList?.filterNot { it.id == id }
                     }
@@ -468,7 +464,7 @@ fun CdnDetailView(navController: NavHostController, mainPadding: PaddingValues) 
                 val ref = record.cdnRef()
                 val t = token
                 if (ref != null && t != null) {
-                    req.launch(scope, spinner = "Updating record...") {
+                    req.launch(scope, spinner = ctx.getString(R.string.net_cdn_updating_record)) {
                         upsertRecord(ipv64Retrying { IPv64Client.get(ctx).cdn.enableRecord(t, ref, mode) })
                         domainChanged()
                         track()
@@ -487,7 +483,7 @@ fun CdnDetailView(navController: NavHostController, mainPadding: PaddingValues) 
                 showMappingDialog = false
                 val t = token
                 if (t != null) {
-                    req.launch(scope, spinner = "Adding mapping...") {
+                    req.launch(scope, spinner = ctx.getString(R.string.net_cdn_adding_mapping)) {
                         val created = ipv64Retrying { IPv64Client.get(ctx).cdn.createMapping(t, request) }
                         CdnDetailStore.get(t)?.let { store(it.copy(mappings = it.mappings + created)) }
                     }
@@ -504,7 +500,7 @@ fun CdnDetailView(navController: NavHostController, mainPadding: PaddingValues) 
                 showAddAddress = false
                 val t = token
                 if (t != null) {
-                    req.launch(scope, spinner = "Adding...") {
+                    req.launch(scope, spinner = ctx.getString(R.string.net_adding)) {
                         val entry = ipv64Retrying { IPv64Client.get(ctx).cdn.addAccessListEntry(t, address) }
                         accessList = accessList.orEmpty() + entry
                     }

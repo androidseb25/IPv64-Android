@@ -1,11 +1,22 @@
 package de.rpicloud.ipv64net.main.views.network
 
+import android.content.Context
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -82,11 +93,11 @@ import java.util.Locale
 // Ergebnis eines Abschnitts: Wert oder Fehlertext (ein Fehler lässt die anderen Abschnitte stehen)
 private class Sec<T>(val value: T? = null, val error: String? = null)
 
-private suspend fun <T> sec(block: suspend () -> T): Sec<T> =
+private suspend fun <T> sec(ctx: Context, block: suspend () -> T): Sec<T> =
     try {
         Sec(block())
     } catch (e: IPv64Exception) {
-        Sec(error = if (e is Node64ApiException && e.status == 404) "Not available on this node." else localNodeError(e).let { "${it.first}: ${it.second}" })
+        Sec(error = if (e is Node64ApiException && e.status == 404) ctx.getString(R.string.net_not_on_node) else localNodeError(ctx, e).let { "${it.first}: ${it.second}" })
     }
 
 private class DnsData(
@@ -102,20 +113,27 @@ private class DnsData(
 
 private val RANGES = listOf(Triple("1 h", DNS64Range.HOUR_1, 1), Triple("24 h", DNS64Range.HOURS_24, 24), Triple("7 d", DNS64Range.DAYS_7, 168))
 
-private suspend fun loadDns(url: String, key: String, range: DNS64Range): DnsData = coroutineScope {
+private suspend fun loadDns(ctx: Context, url: String, key: String, range: DNS64Range): DnsData = coroutineScope {
     val dns = localNodeClient(url, key).dns64
-    val status = async { sec { dns.status() } }
-    val summary = async { sec { dns.summary(range) } }
-    val timeline = async { sec { dns.timeline(range) } }
-    val upstreams = async { sec { dns.upstreams() } }
-    val cache = async { sec { dns.cache() } }
-    val blocked = async { sec { dns.top(DNS64TopKind.BLOCKED, range, 10) } }
-    val allowed = async { sec { dns.top(DNS64TopKind.ALLOWED, range, 10) } }
-    val clients = async { sec { dns.top(DNS64TopKind.CLIENTS, range, 10) } }
+    val status = async { sec(ctx) { dns.status() } }
+    val summary = async { sec(ctx) { dns.summary(range) } }
+    val timeline = async { sec(ctx) { dns.timeline(range) } }
+    val upstreams = async { sec(ctx) { dns.upstreams() } }
+    val cache = async { sec(ctx) { dns.cache() } }
+    val blocked = async { sec(ctx) { dns.top(DNS64TopKind.BLOCKED, range, 10) } }
+    val allowed = async { sec(ctx) { dns.top(DNS64TopKind.ALLOWED, range, 10) } }
+    val clients = async { sec(ctx) { dns.top(DNS64TopKind.CLIENTS, range, 10) } }
     DnsData(status.await(), summary.await(), timeline.await(), upstreams.await(), cache.await(), blocked.await(), allowed.await(), clients.await())
 }
 
-private val PAUSE_CHOICES: List<Pair<String, Int>?> = listOf("5 min" to 5, "15 min" to 15, "30 min" to 30, "1 h" to 60, "Until resumed" to 0)
+private val PAUSE_CHOICES: List<Int> = listOf(5, 15, 30, 60, 0)
+
+// Anzeige einer Pausendauer in Minuten (0 = bis zur Fortsetzung)
+private fun pauseText(minutes: Int, untilResumed: String): String = when (minutes) {
+    0 -> untilResumed
+    60 -> "1 h"
+    else -> "$minutes min"
+}
 
 private fun pct(part: Long, whole: Long) = if (whole > 0) "%.1f".format(Locale.US, part * 100.0 / whole) else "0"
 
@@ -142,8 +160,8 @@ fun NodeDnsView(navController: NavHostController, mainPadding: PaddingValues) {
         val (url, key) = config ?: return
         job?.cancel()
         if (pull) refreshing = true
-        job = req.launch(scope, spinner = if (pull || data != null) null else "Loading...", onFinally = { refreshing = false }) {
-            data = loadDns(url, key, RANGES[rangeIdx].second)
+        job = req.launch(scope, spinner = if (pull || data != null) null else ctx.getString(R.string.net_loading), onFinally = { refreshing = false }) {
+            data = loadDns(ctx, url, key, RANGES[rangeIdx].second)
         }
     }
 
@@ -166,7 +184,7 @@ fun NodeDnsView(navController: NavHostController, mainPadding: PaddingValues) {
         val (url, key) = config ?: return
         req.launch(
             scope,
-            spinner = "Updating...",
+            spinner = ctx.getString(R.string.net_dns_updating),
             onError = { e -> localNodeError(e).let { req.message(it.first, it.second) }; true }
         ) {
             val b = call(localNodeClient(url, key).dns64)
@@ -178,35 +196,43 @@ fun NodeDnsView(navController: NavHostController, mainPadding: PaddingValues) {
         val (url, key) = config ?: return
         req.launch(
             scope,
-            spinner = "Flushing cache...",
+            spinner = ctx.getString(R.string.net_dns_flushing),
             onError = { e -> localNodeError(e).let { req.message(it.first, it.second) }; true }
         ) {
             val dns = localNodeClient(url, key).dns64
             dns.flushCache()
-            val c = sec { dns.cache() }
+            val c = sec(ctx) { dns.cache() }
             data = data?.let { d -> DnsData(d.status, d.summary, d.timeline, d.upstreams, c, d.blocked, d.allowed, d.clients) }
         }
     }
 
-    val title = if (argId == null) Tabs.getLabel(Tab.dns64) else id?.let { LocalNodeStore.name(ctx, it) } ?: "Local DNS"
-    ScreenScaffold(title = title, navController = navController, mainPadding = mainPadding) {
+    val title = if (argId == null) Tabs.getLabel(Tab.dns64) else id?.let { LocalNodeStore.name(ctx, it) } ?: stringResource(R.string.net_dns_local_dns)
+    ScreenScaffold(title = title, navController = navController, mainPadding = mainPadding, actions = {
+        // Mehrere DNS64-Nodes: Auswahl in der Toolbar (nur als Tab-Wurzel)
+        if (argId == null && dnsIds.size > 1 && id != null) {
+            var open by remember { mutableStateOf(false) }
+            TextButton(onClick = { open = true }) {
+                Icon(painterResource(R.drawable.hub_24px), contentDescription = null, Modifier.size(18.dp))
+                Spacer(Modifier.width(6.dp))
+                Text(LocalNodeStore.name(ctx, id) ?: id, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 140.dp))
+            }
+            DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+                dnsIds.forEach { nid ->
+                    DropdownMenuItem(
+                        text = { Text(LocalNodeStore.name(ctx, nid) ?: nid) },
+                        trailingIcon = { if (nid == id) Icon(painterResource(R.drawable.check_24px), contentDescription = null) },
+                        onClick = { picked = nid; open = false }
+                    )
+                }
+            }
+        }
+    }) {
         val d = data
         when {
-            argId == null && id == null -> EmptyState("No connected node has DNS64 enabled.")
-            config == null -> EmptyState("No direct connection to this node.")
+            argId == null && id == null -> EmptyState(stringResource(R.string.net_dns_none_enabled))
+            config == null -> EmptyState(stringResource(R.string.net_no_direct))
             d == null -> Unit
             else -> RefreshableList(refreshing = refreshing, onRefresh = { load(pull = true) }, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                // Mehrere DNS64-Nodes: Auswahl oben (nur als Tab-Wurzel)
-                if (argId == null && dnsIds.size > 1 && id != null) {
-                    item(key = "node_picker") {
-                        FilterChipRow(
-                            options = dnsIds,
-                            selected = id,
-                            label = { LocalNodeStore.name(ctx, it) ?: it },
-                            onSelect = { picked = it }
-                        )
-                    }
-                }
                 item(key = "blocking") {
                     BlockingCard(d.status, req.isBusy, onPause = { m -> setBlocking { it.pause(m) } }, onResume = { setBlocking { it.resume() } }, onExpired = { load() })
                 }
@@ -215,12 +241,12 @@ fun NodeDnsView(navController: NavHostController, mainPadding: PaddingValues) {
                 item(key = "links") {
                     ListGroup {
                         ListRow(
-                            title = "Query log", subtitle = "Live", icon = R.drawable.dns_24px,
+                            title = stringResource(R.string.net_dns_query_log), subtitle = stringResource(R.string.net_dns_live), icon = R.drawable.dns_24px,
                             onClick = { id?.let { navController.navigateWithArgs(Tab.node_dns_log, NavKeys.SELECTED_NODE_ID to it) } }
                         )
                         GroupDivider(56.dp)
                         ListRow(
-                            title = "Local DNS records", icon = R.drawable.dns_24px,
+                            title = stringResource(R.string.net_dns_local_records), icon = R.drawable.dns_24px,
                             onClick = { id?.let { navController.navigateWithArgs(Tab.node_dns_records, NavKeys.SELECTED_NODE_ID to it) } }
                         )
                     }
@@ -240,18 +266,18 @@ fun NodeDnsView(navController: NavHostController, mainPadding: PaddingValues) {
                 item(key = "timeline") { Timeline(d.timeline, RANGES[rangeIdx].second) }
                 item(key = "upstreams") { Upstreams(d.upstreams) }
                 item(key = "cache") { CacheCard(d.cache, req.isBusy) { showFlush = true } }
-                item(key = "top_blocked") { Top("Top blocked domains", d.blocked, false) }
-                item(key = "top_allowed") { Top("Top queried domains", d.allowed, false) }
-                item(key = "top_clients") { Top("Top clients", d.clients, true) }
+                item(key = "top_blocked") { Top(stringResource(R.string.net_dns_top_blocked), d.blocked, false) }
+                item(key = "top_allowed") { Top(stringResource(R.string.net_dns_top_queried), d.allowed, false) }
+                item(key = "top_clients") { Top(stringResource(R.string.net_dns_top_clients), d.clients, true) }
             }
         }
     }
 
     if (showFlush) {
         ConfirmDialog(
-            title = "Flush cache",
-            text = "Remove all cached DNS answers on this node? The next queries are answered by the upstream servers.",
-            confirmLabel = "Flush",
+            title = stringResource(R.string.net_dns_flush_title),
+            text = stringResource(R.string.net_dns_flush_text),
+            confirmLabel = stringResource(R.string.net_dns_flush),
             destructive = true,
             onConfirm = { showFlush = false; flush() },
             onDismiss = { showFlush = false }
@@ -267,9 +293,9 @@ private fun SecError(title: String, msg: String) = ListGroup(title = title) { Gr
 private fun BlockingCard(status: Sec<DNS64Status>, busy: Boolean, onPause: (Int) -> Unit, onResume: () -> Unit, onExpired: () -> Unit) {
     val s = status.value
     if (s == null) {
-        ListGroup(title = "Blocking") {
-            GroupText(status.error ?: "Status unavailable", error = true)
-            GroupText("Check the connection under More → Nodes.")
+        ListGroup(title = stringResource(R.string.net_dns_blocking)) {
+            GroupText(status.error ?: stringResource(R.string.net_dns_status_unavailable), error = true)
+            GroupText(stringResource(R.string.net_dns_check_conn))
         }
         return
     }
@@ -280,7 +306,8 @@ private fun BlockingCard(status: Sec<DNS64Status>, busy: Boolean, onPause: (Int)
     var localUntil by remember { mutableStateOf<Long?>(null) }
     LaunchedEffect(paused) { if (!paused) localUntil = null }
     val untilMs = if (b?.untilResumed == true) null else b?.pausedUntil?.toEpochMilliseconds() ?: localUntil
-    val timeFmt = SimpleDateFormat("HH:mm", Locale.GERMANY)
+    val timeFmt = remember { localeFormat("jm") }
+    val untilResumedText = stringResource(R.string.net_dns_until_resumed)
     // Restzeit läuft mit (30 s, unter 2 min sekündlich); bei Ablauf einmal neu laden
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     if (paused && untilMs != null) LaunchedEffect(untilMs) {
@@ -293,39 +320,39 @@ private fun BlockingCard(status: Sec<DNS64Status>, busy: Boolean, onPause: (Int)
     pending?.let { m ->
         val end = timeFmt.format(Date(System.currentTimeMillis() + m * 60_000L))
         ConfirmDialog(
-            title = "Pause blocking?",
-            text = if (m == 0) "Ads and trackers will not be blocked until you resume it."
-            else "Ads and trackers will not be blocked for ${PAUSE_CHOICES.firstOrNull { it?.second == m }?.first ?: "$m min"} (until $end).",
-            confirmLabel = "Pause",
+            title = stringResource(R.string.net_dns_pause_title),
+            text = if (m == 0) stringResource(R.string.net_dns_pause_until_resumed)
+            else stringResource(R.string.net_dns_pause_for, pauseText(m, untilResumedText), end),
+            confirmLabel = stringResource(R.string.net_pause),
             onConfirm = { pending = null; localUntil = if (m > 0) System.currentTimeMillis() + m * 60_000L else null; onPause(m) },
             onDismiss = { pending = null }
         )
     }
-    ListGroup(title = "Blocking") {
+    ListGroup(title = stringResource(R.string.net_dns_blocking)) {
         ListRow(
             title = when {
-                !paused -> "Blocking active"
-                untilMs == null -> "Paused until resumed"
+                !paused -> stringResource(R.string.net_dns_blocking_active)
+                untilMs == null -> stringResource(R.string.net_dns_paused_until_resumed)
                 else -> {
                     val ms = (untilMs - now).coerceAtLeast(0)
                     val end = timeFmt.format(Date(untilMs))
-                    if (ms < 120_000) "Paused · ${(ms / 1000).toInt()} s left (until $end)"
-                    else "Paused · ${(ms / 60_000).toInt() + 1} min left (until $end)"
+                    if (ms < 120_000) stringResource(R.string.net_dns_paused_s, (ms / 1000).toInt(), end)
+                    else stringResource(R.string.net_dns_paused_min, (ms / 60_000).toInt() + 1, end)
                 }
             },
             showChevron = false,
-            trailing = { if (paused) StatusChip("Paused", colorResource(R.color.ipv64_orange)) else StatusChip("Active", colorResource(R.color.ipv64_green)) }
+            trailing = { if (paused) StatusChip(stringResource(R.string.net_live_paused), colorResource(R.color.ipv64_orange)) else StatusChip(stringResource(R.string.net_active), colorResource(R.color.ipv64_green)) }
         )
         val mod = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
-        if (paused) FilledTonalButton(onClick = onResume, enabled = !busy, modifier = mod) { Text("Resume") }
+        if (paused) FilledTonalButton(onClick = onResume, enabled = !busy, modifier = mod) { Text(stringResource(R.string.net_resume)) }
         else {
             // Dauer direkt in der Karte wählen (0 = bis zur Wiederaufnahme), danach Rückfrage
-            GroupText("Pause blocking for")
+            GroupText(stringResource(R.string.net_dns_pause_for_label))
             FilterChipRow(
                 options = PAUSE_CHOICES,
                 selected = null,
-                label = { it?.first.orEmpty() },
-                onSelect = { if (!busy) pending = it?.second },
+                label = { pauseText(it ?: 0, untilResumedText) },
+                onSelect = { if (!busy) pending = it },
                 modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp)
             )
         }
@@ -335,39 +362,39 @@ private fun BlockingCard(status: Sec<DNS64Status>, busy: Boolean, onPause: (Int)
 @Composable
 private fun Kpis(summary: Sec<DNS64Summary>, hours: Int) {
     val s = summary.value
-    if (s == null) return SecError("Overview", summary.error ?: "No data")
+    if (s == null) return SecError(stringResource(R.string.net_dns_overview), summary.error ?: stringResource(R.string.net_no_data))
     val st = s.summary
     val total = st?.total ?: 0L
     val blocked = st?.blocked ?: 0L
     val cached = st?.cached ?: 0L
     StatTiles(
         items = listOf(
-            "Queries" to total.formatCount(),
-            "Blocked" to blocked.formatCount(),
-            "From cache" to cached.formatCount(),
-            "Clients" to (st?.clients ?: 0L).formatCount(),
-            "Ø Upstream" to (st?.avgUpstreamMs?.let { "%.0f ms".format(Locale.US, it) } ?: "–"),
-            "Blocklists" to (s.blocklistSize ?: 0L).formatCount()
+            stringResource(R.string.net_dns_queries) to total.formatCount(),
+            stringResource(R.string.net_dns_blocked) to blocked.formatCount(),
+            stringResource(R.string.net_dns_from_cache) to cached.formatCount(),
+            stringResource(R.string.net_dns_clients) to (st?.clients ?: 0L).formatCount(),
+            stringResource(R.string.net_dns_avg_upstream) to (st?.avgUpstreamMs?.let { "%.0f ms".format(Locale.US, it) } ?: "–"),
+            stringResource(R.string.net_dns_blocklists) to (s.blocklistSize ?: 0L).formatCount()
         ),
-        captions = listOf("≈ ${(total / hours).formatCount()} per hour", "${pct(blocked, total)} % of queries", "${pct(cached, total)} % answered instantly", null, null, "domains")
+        captions = listOf(stringResource(R.string.net_dns_cap_per_hour, (total / hours).formatCount()), stringResource(R.string.net_dns_cap_blocked, pct(blocked, total)), stringResource(R.string.net_dns_cap_cached, pct(cached, total)), null, null, stringResource(R.string.net_dns_cap_domains))
     )
 }
 
 @Composable
 private fun Timeline(timeline: Sec<DNS64Timeline>, range: DNS64Range) {
     val t = timeline.value
-    if (t == null) return SecError("Queries over time", timeline.error ?: "No data")
-    val fmt = remember(range) { SimpleDateFormat(if (range == DNS64Range.DAYS_7) "dd.MM." else "HH:mm", Locale.GERMANY) }
-    val full = remember { SimpleDateFormat("dd.MM. HH:mm", Locale.GERMANY) }
+    if (t == null) return SecError(stringResource(R.string.net_dns_timeline), timeline.error ?: stringResource(R.string.net_no_data))
+    val fmt = remember(range) { localeFormat(if (range == DNS64Range.DAYS_7) "dMM" else "jm") }
+    val full = remember { localeFormat("dMMjm") }
     val buckets = t.buckets
     val palette = chartPalette()
-    FormSection(title = "Queries over time") {
-        if (buckets.isEmpty()) Text("No data", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    FormSection(title = stringResource(R.string.net_dns_timeline)) {
+        if (buckets.isEmpty()) Text(stringResource(R.string.net_no_data), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         else StackedBarChart(
             bottom = buckets.map { ((it.total ?: 0L) - (it.blocked ?: 0L)).coerceAtLeast(0L) },
             top = buckets.map { it.blocked ?: 0L },
-            bottomName = "Allowed",
-            topName = "Blocked",
+            bottomName = stringResource(R.string.net_dns_allowed),
+            topName = stringResource(R.string.net_dns_blocked),
             bottomColor = palette.categorical(5),
             topColor = palette.categorical(7),
             tooltips = buckets.map { full.format(Date(it.t ?: 0L)) },
@@ -379,30 +406,30 @@ private fun Timeline(timeline: Sec<DNS64Timeline>, range: DNS64Range) {
 @Composable
 private fun Upstreams(up: Sec<DNS64Upstreams>) {
     val u = up.value
-    if (u == null) return SecError("Upstream servers", up.error ?: "No data")
+    if (u == null) return SecError(stringResource(R.string.net_dns_upstream_servers), up.error ?: stringResource(R.string.net_no_data))
     var expanded by rememberSaveable { mutableStateOf(false) }
     ExpandableListGroup(
-        title = "Upstream servers",
+        title = stringResource(R.string.net_dns_upstream_servers),
         expanded = expanded,
         onToggle = { expanded = !expanded },
         subtitle = u.mode
     ) {
-        if (u.servers.isEmpty()) GroupText("No upstream servers.")
+        if (u.servers.isEmpty()) GroupText(stringResource(R.string.net_dns_no_upstreams))
         val sumWins = u.servers.sumOf { it.wins ?: 0L }
         u.servers.forEachIndexed { i, sv ->
             if (i > 0) GroupDivider()
             val req = sv.requests ?: 0L
             ListRow(
                 title = sv.name ?: sv.url ?: "–",
-                subtitle = "Ø ${sv.avgMs?.let { "%.0f".format(Locale.US, it) } ?: "–"} ms · fastest at ${pct(sv.wins ?: 0L, req)} % · ${req.formatCount()} queries · ${sv.errors ?: 0L} errors",
+                subtitle = stringResource(R.string.net_dns_upstream_line, sv.avgMs?.let { "%.0f".format(Locale.US, it) } ?: "–", pct(sv.wins ?: 0L, req), req.formatCount(), (sv.errors ?: 0L).toInt()),
                 subtitleMaxLines = 3,
                 showChevron = false,
                 trailing = {
                     Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         sv.proto?.let { StatusChip(it.uppercase(), colorResource(R.color.ipv64_gray)) }
                         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            if (sv.healthy == true) StatusChip("Healthy", colorResource(R.color.ipv64_green)) else StatusChip("Unhealthy", colorResource(R.color.ipv64_red))
-                            if (sv.active == true) StatusChip("Active", colorResource(R.color.ipv64_green))
+                            if (sv.healthy == true) StatusChip(stringResource(R.string.net_dns_healthy), colorResource(R.color.ipv64_green)) else StatusChip(stringResource(R.string.net_dns_unhealthy), colorResource(R.color.ipv64_red))
+                            if (sv.active == true) StatusChip(stringResource(R.string.net_active), colorResource(R.color.ipv64_green))
                         }
                     }
                 }
@@ -419,37 +446,37 @@ private fun Upstreams(up: Sec<DNS64Upstreams>) {
 @Composable
 private fun CacheCard(cache: Sec<DNS64Cache>, busy: Boolean, onFlush: () -> Unit) {
     val c = cache.value
-    if (c == null) return SecError("DNS cache", cache.error ?: "No data")
+    if (c == null) return SecError(stringResource(R.string.net_dns_cache), cache.error ?: stringResource(R.string.net_no_data))
     val hits = c.hits ?: 0L
     val misses = c.misses ?: 0L
     var expanded by rememberSaveable { mutableStateOf(false) }
     ExpandableListGroup(
-        title = "DNS cache",
+        title = stringResource(R.string.net_dns_cache),
         expanded = expanded,
         onToggle = { expanded = !expanded },
-        subtitle = "Hit rate ${pct(hits, hits + misses)} %"
+        subtitle = stringResource(R.string.net_dns_hit_rate, pct(hits, hits + misses))
     ) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             LinearProgressIndicator(progress = { if (hits + misses > 0) hits.toFloat() / (hits + misses) else 0f }, modifier = Modifier.fillMaxWidth())
         }
         GroupDivider()
-        ListRow(title = "Entries", subtitle = "${(c.entries ?: 0L).formatCount()} of ${(c.max ?: 0L).formatCount()}", showChevron = false)
+        ListRow(title = stringResource(R.string.net_dns_entries), subtitle = stringResource(R.string.net_dns_entries_of, (c.entries ?: 0L).formatCount(), (c.max ?: 0L).formatCount()), showChevron = false)
         GroupDivider()
-        ListRow(title = "Stale served", subtitle = (c.staleServed ?: 0L).formatCount(), showChevron = false)
+        ListRow(title = stringResource(R.string.net_dns_stale), subtitle = (c.staleServed ?: 0L).formatCount(), showChevron = false)
         GroupDivider()
-        ListRow(title = "Refreshed in background", subtitle = (c.refreshed ?: 0L).formatCount(), showChevron = false)
+        ListRow(title = stringResource(R.string.net_dns_refreshed), subtitle = (c.refreshed ?: 0L).formatCount(), showChevron = false)
         OutlinedButton(
             onClick = onFlush,
             enabled = !busy,
             colors = androidx.compose.material3.ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
-        ) { Text("Flush cache") }
+        ) { Text(stringResource(R.string.net_dns_flush_cache)) }
     }
 }
 
 @Composable
 private fun Top(title: String, items: Sec<List<DNS64TopItem>>, client: Boolean) {
     val list = items.value
-    if (list == null) return SecError(title, items.error ?: "No data")
+    if (list == null) return SecError(title, items.error ?: stringResource(R.string.net_no_data))
     RankingCard(title, list.map { RankRow((if (client) it.hostname?.takeIf { h -> h.isNotBlank() } else null) ?: it.name ?: "–", it.count ?: 0L) })
 }

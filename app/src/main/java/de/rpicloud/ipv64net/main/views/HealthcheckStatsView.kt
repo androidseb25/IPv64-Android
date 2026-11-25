@@ -1,6 +1,9 @@
 package de.rpicloud.ipv64net.main.views
 
 import androidx.compose.foundation.Canvas
+import java.text.DateFormat
+import de.rpicloud.ipv64net.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -75,20 +78,20 @@ fun HealthcheckStatsView(
         when {
             loading -> CircularProgressIndicator(modifier = Modifier.size(24.dp).align(Alignment.CenterHorizontally))
             error != null -> Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
-            stats == null -> Text("No data", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            stats == null -> Text(stringResource(R.string.dom_hc_no_data), color = MaterialTheme.colorScheme.onSurfaceVariant)
             else -> {
-                InfoRow("Availability", stats.availabilityPercent.formatPercent())
-                InfoRow("Measurements", stats.measurements?.toString() ?: "–")
+                InfoRow(stringResource(R.string.dom_hc_availability), stats.availabilityPercent.formatPercent())
+                InfoRow(stringResource(R.string.dom_hc_measurements), stats.measurements?.toString() ?: "–")
                 stats.sources.forEach { s ->
                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(s.label ?: s.source.orEmpty(), style = MaterialTheme.typography.titleSmall)
                         Text(
-                            "Availability ${s.availabilityPercent.formatPercent()} · ${s.measurements ?: 0} measurements",
+                            stringResource(R.string.dom_hc_source_availability, s.availabilityPercent.formatPercent(), s.measurements ?: 0),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         Text(
-                            "Latency min ${s.latencyMs?.min.formatLatency()} · avg ${s.latencyMs?.avg.formatLatency()} · max ${s.latencyMs?.max.formatLatency()}",
+                            stringResource(R.string.dom_hc_source_latency, s.latencyMs?.min.formatLatency(), s.latencyMs?.avg.formatLatency(), s.latencyMs?.max.formatLatency()),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -109,7 +112,8 @@ private fun isDateOnlyBucket(bucket: String?): Boolean =
 
 // Zeitstempel für die Auslesezeile; Tages-Buckets ohne Uhrzeit, in UTC (sonst Vortag westlich von UTC)
 private fun formatBucketTime(ms: Long, dateOnly: Boolean): String =
-    SimpleDateFormat(if (dateOnly) "dd.MM.yyyy" else "dd.MM.yyyy HH:mm", Locale.getDefault()).apply {
+    (if (dateOnly) DateFormat.getDateInstance(DateFormat.MEDIUM, Locale.getDefault())
+    else DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT, Locale.getDefault())).apply {
         if (dateOnly) timeZone = TimeZone.getTimeZone("UTC")
     }.format(Date(ms))
 
@@ -147,9 +151,10 @@ private fun LatencyChart(stats: Hc2Stats) {
     val sel = selected?.takeIf { it in times.indices }
     val multi = lines.size >= 2
 
-    Text("Average latency (max ${maxValue.formatLatency()})", style = MaterialTheme.typography.labelMedium, color = muted)
+    Text(stringResource(R.string.dom_hc_avg_latency, maxValue.formatLatency()), style = MaterialTheme.typography.labelMedium, color = muted)
     // Auslesezeile mit fester Höhe: Hinweis oder Zeitpunkt samt Werten, damit das Diagramm beim Berühren nicht springt
-    val readout = if (sel == null) "Touch the chart for values" else {
+    val touchHint = stringResource(R.string.dom_hc_touch_chart)
+    val readout = if (sel == null) touchHint else {
         val values = lines.joinToString(" · ") { l ->
             val v = l.points.firstOrNull { it.first == times[sel] }?.second
             if (multi) "${l.name}: ${v.formatLatency()}" else v.formatLatency()
@@ -176,12 +181,13 @@ private fun LatencyChart(stats: Hc2Stats) {
             }
         }
     }
+    val chartDesc = stringResource(R.string.dom_hc_chart_desc, lines.size, maxValue.formatLatency())
     Canvas(
         modifier = Modifier
             .fillMaxWidth()
             .height(120.dp)
             .semantics {
-                contentDescription = "Latency chart, ${lines.size} sources, max ${maxValue.formatLatency()}"
+                contentDescription = chartDesc
             }
             .pointerInput(times) {
                 detectTapGestures { pos ->

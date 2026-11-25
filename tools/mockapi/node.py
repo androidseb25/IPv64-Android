@@ -118,6 +118,18 @@ def _host(spec, h):
     }
 
 
+def _proxy_stats(spec, hours):
+    tl = []
+    for h in range(hours - 1, -1, -1):
+        if h % 7 == 3:  # gaps the app must fill with zeros
+            continue
+        req = _n(spec, 40 + (h * 13) % 70 + (60 if 8 <= h % 24 <= 12 else 0))
+        tl.append({"hour": iso(hours_ago=h)[:14] + "00:00Z", "requests": req, "4xx": req // 20, "5xx": req // 60,
+                   "blocked": req // 10, "conn_blocked": req // 40, "decoy": req // 30,
+                   "bytes": req * 48_000, "bytes_in": req * 3_200})
+    return {"since": iso(hours_ago=hours), "hosts": [], "timeline": tl}
+
+
 def _target(spec, t):
     tid, dom, host, st, v4, v6 = t
     return {
@@ -376,6 +388,7 @@ def _register_node(prefix, spec):
     r("POST", "/dyndns/check", {"started": True})
 
     # PROXY64 hosts
+    r("GET", "/cdn64/stats", lambda c: _proxy_stats(spec, int(c.query.get("hours") or 24)))
     r("GET", "/cdn64/hosts", lambda c: [_host(spec, h) for h in spec["hosts"] if not c.query.get("kind") or h[2] == c.query["kind"]])
     r("GET", "/cdn64/hosts/{id}", lambda c: _host(spec, next((h for h in spec["hosts"] if str(h[0]) == c.params["id"]), spec["hosts"][0])))
 

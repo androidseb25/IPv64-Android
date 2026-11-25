@@ -1,6 +1,8 @@
 package de.rpicloud.ipv64net.main.views
 
 import androidx.compose.foundation.layout.PaddingValues
+import de.rpicloud.ipv64net.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -22,8 +24,8 @@ fun HealthcheckEditView(navController: NavHostController, mainPadding: PaddingVa
         if (show) ErrorDialog(
             onDismissRequest = {},
             onConfirmation = { show = false; navController.popBackStack() },
-            dialogTitle = "Healthcheck not found",
-            dialogText = "No healthcheck was selected for editing."
+            dialogTitle = stringResource(R.string.dom_hc_not_found),
+            dialogText = stringResource(R.string.dom_hc_not_selected)
         )
         return
     }

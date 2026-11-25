@@ -1,5 +1,6 @@
 package de.rpicloud.ipv64net.main.views.network
 
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -206,14 +207,14 @@ fun NodeDetailView(navController: NavHostController, mainPadding: PaddingValues)
             }
             if (finished == null) {
                 req.message(
-                    "Command still pending",
-                    "The node has not reported back yet. It runs the command as soon as it syncs. Open the command history later to see the result."
+                    ctx.getString(R.string.net_nd_cmd_pending),
+                    ctx.getString(R.string.net_nd_cmd_pending_msg)
                 )
             } else {
                 if (finished.ok == false) {
                     req.message(
-                        "Command failed",
-                        finished.output.outputText() ?: "The node reported an error."
+                        ctx.getString(R.string.net_nd_cmd_failed),
+                        finished.output.outputText() ?: ctx.getString(R.string.net_nd_node_error)
                     )
                 }
                 // Check-Zustände können sich geändert haben
@@ -231,7 +232,7 @@ fun NodeDetailView(navController: NavHostController, mainPadding: PaddingValues)
     fun send(cmd: NodeCommand) {
         val nid = id ?: return
         if (!node?.remoteMgmt.allowsCommands()) return
-        req.launch(scope, spinner = "Sending command...") {
+        req.launch(scope, spinner = ctx.getString(R.string.net_nd_sending)) {
             val sent = ipv64Retrying { IPv64Client.get(ctx).nodes.sendCommand(nid, cmd.name.value, cmd.args) }
             historyOpen = true
             commands = listOf(sent) + commands.filter { sent.commandId == null || it.commandId != sent.commandId }
@@ -241,7 +242,7 @@ fun NodeDetailView(navController: NavHostController, mainPadding: PaddingValues)
 
     fun save(name: String?, location: String?, mgmt: de.sr.ipv64.model.Hc2RemoteMgmt?) {
         val nid = id ?: return
-        req.launch(scope, spinner = "Saving...") {
+        req.launch(scope, spinner = ctx.getString(R.string.net_saving)) {
             val result = ipv64Retrying {
                 IPv64Client.get(ctx).nodes.update(nid, UpdateNodeRequest(name = name, location = location, remoteMgmt = mgmt))
             }
@@ -254,10 +255,10 @@ fun NodeDetailView(navController: NavHostController, mainPadding: PaddingValues)
 
     fun unlink(keepChecks: Boolean) {
         val nid = id ?: return
-        req.launch(scope, spinner = "Unlinking...") {
+        req.launch(scope, spinner = ctx.getString(R.string.net_nd_unlinking)) {
             val result = ipv64Retrying { IPv64Client.get(ctx).nodes.unlink(nid, keepChecks) }
             if (result.unlinked == false) {
-                req.message("Node not unlinked", "The server did not unlink the node. Please try again.")
+                req.message(ctx.getString(R.string.net_nd_not_unlinked), ctx.getString(R.string.net_nd_not_unlinked_msg))
                 return@launch
             }
             trackJob?.cancel()
@@ -266,12 +267,12 @@ fun NodeDetailView(navController: NavHostController, mainPadding: PaddingValues)
             Hc2AccountCache.invalidate()
             Hc2CheckListCache.invalidate()
             val counts = listOfNotNull(
-                result.checksKeptOnline?.let { "$it check" + (if (it == 1) "" else "s") + " continued as online check" + (if (it == 1) "" else "s") },
-                result.checksDeleted?.let { "$it check" + (if (it == 1) "" else "s") + " deleted" }
+                result.checksKeptOnline?.let { ctx.resources.getQuantityString(R.plurals.net_node_unlink_kept, it.toInt(), it) },
+                result.checksDeleted?.let { ctx.resources.getQuantityString(R.plurals.net_node_unlink_deleted, it.toInt(), it) }
             ).joinToString(", ")
             req.message(
-                "Node unlinked",
-                (if (counts.isNotEmpty()) "$counts. " else "") + "The node keeps running standalone.",
+                ctx.getString(R.string.net_nd_unlinked),
+                (if (counts.isNotEmpty()) "$counts. " else "") + ctx.getString(R.string.net_nd_standalone),
                 onClose = { navController.popBackStack() }
             )
         }
@@ -395,11 +396,11 @@ fun NodeDetailView(navController: NavHostController, mainPadding: PaddingValues)
                     else showEdit = true
                 }
             ) {
-                Icon(painter = painterResource(R.drawable.edit_24px), contentDescription = if (directOnly) "Edit connection" else "Edit")
+                Icon(painter = painterResource(R.drawable.edit_24px), contentDescription = if (directOnly) stringResource(R.string.net_nd_edit_connection) else stringResource(R.string.net_nd_edit))
             }
             Box {
                 IconButton(enabled = n != null, onClick = { menuOpen = true }) {
-                    Icon(painter = painterResource(R.drawable.more_vert_24px), contentDescription = "More")
+                    Icon(painter = painterResource(R.drawable.more_vert_24px), contentDescription = stringResource(R.string.net_more))
                 }
                 DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                     if (canCommand) {
@@ -418,21 +419,21 @@ fun NodeDetailView(navController: NavHostController, mainPadding: PaddingValues)
                     }
                     if (config != null && !directOnly) {
                         DropdownMenuItem(
-                            text = { Text("Edit direct connection") },
+                            text = { Text(stringResource(R.string.net_nd_edit_direct)) },
                             enabled = !busy,
                             onClick = { menuOpen = false; showDirect = true }
                         )
                     }
                     if (config != null) {
                         DropdownMenuItem(
-                            text = { Text("Forget direct connection") },
+                            text = { Text(stringResource(R.string.net_nd_forget_direct)) },
                             enabled = !busy,
                             onClick = { menuOpen = false; showForget = true }
                         )
                     }
                     if (!directOnly) {
                         DropdownMenuItem(
-                            text = { Text("Unlink node", color = MaterialTheme.colorScheme.error) },
+                            text = { Text(stringResource(R.string.net_nd_unlink), color = MaterialTheme.colorScheme.error) },
                             enabled = !busy,
                             onClick = { menuOpen = false; showUnlink = true }
                         )
@@ -445,8 +446,8 @@ fun NodeDetailView(navController: NavHostController, mainPadding: PaddingValues)
         val c = config
         val st = status
         when {
-            id == null -> EmptyState("Node not found.")
-            unavailable != null -> NotAvailableView("Nodes", unavailable)
+            id == null -> EmptyState(stringResource(R.string.net_nd_not_found))
+            unavailable != null -> NotAvailableView(stringResource(R.string.net_nodes), unavailable)
             // Erst zeigen, wenn Cloud-Daten und (bei Direktzugang) der erste lokale Status da sind: kein Nachspringen
             n == null && loadFailed -> Box(modifier = Modifier)
             n == null || (c != null && st == null && !failing) -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -482,7 +483,7 @@ fun NodeDetailView(navController: NavHostController, mainPadding: PaddingValues)
                         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                             Text(
-                                "Waiting for the node to run the command…",
+                                stringResource(R.string.net_nd_waiting_cmd),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -492,7 +493,7 @@ fun NodeDetailView(navController: NavHostController, mainPadding: PaddingValues)
 
                 item(key = "modules") {
                     if (c != null && st != null) {
-                        ListGroup(title = "Modules (${st.modules.size})") {
+                        ListGroup(title = stringResource(R.string.net_nd_modules, st.modules.size)) {
                             st.modules.forEachIndexed { i, m ->
                                 if (i > 0) GroupDivider()
                                 val open = m.name?.takeIf { hasModuleScreen(it) && id != null && otherNodeId == null && m.enabled == true }
@@ -504,19 +505,19 @@ fun NodeDetailView(navController: NavHostController, mainPadding: PaddingValues)
                             }
                         }
                     } else {
-                        ListGroup(title = "Modules (${n.modules.size})") {
+                        ListGroup(title = stringResource(R.string.net_nd_modules, n.modules.size)) {
                             n.modules.forEachIndexed { i, name ->
                                 if (i > 0) GroupDivider()
                                 ListRow(title = name, showChevron = false)
                             }
-                            if (c == null) GroupText("Set up direct access to switch modules.")
+                            if (c == null) GroupText(stringResource(R.string.net_nd_setup_direct_hint))
                         }
                     }
                 }
 
                 if (!directOnly && n.checks.isNotEmpty()) item(key = "checks") {
-                    ListGroup(title = "Checks (${n.checks.size})") {
-                        if (canCommand && n.online != true) GroupText("The node is offline. Commands are picked up when it reconnects.")
+                    ListGroup(title = stringResource(R.string.net_nd_checks, n.checks.size)) {
+                        if (canCommand && n.online != true) GroupText(stringResource(R.string.net_nd_offline_hint))
                         n.checks.forEachIndexed { index, check ->
                             if (index > 0) GroupDivider()
                             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -551,7 +552,7 @@ fun NodeDetailView(navController: NavHostController, mainPadding: PaddingValues)
                 )
 
                 item(key = "details") {
-                    ExpandableListGroup("Details", detailsOpen, onToggle = { detailsOpen = !detailsOpen }) {
+                    ExpandableListGroup(stringResource(R.string.net_details), detailsOpen, onToggle = { detailsOpen = !detailsOpen }) {
                         InfoRows(nodeDetailItems(n, st, c?.first, cloud = !directOnly).filter { !it.value.isNullOrBlank() })
                     }
                 }
@@ -562,9 +563,9 @@ fun NodeDetailView(navController: NavHostController, mainPadding: PaddingValues)
     // ---- Befehl bestätigen (nur bei Fernverwaltung "full") ----
     confirm?.let { cmd ->
         ConfirmDialog(
-            title = cmd.name.label() + "?",
-            text = cmd.confirmText(n?.displayName() ?: "The node"),
-            confirmLabel = "Send",
+            title = stringResource(R.string.net_cmd_confirm_title, cmd.name.label()),
+            text = cmd.confirmText(n?.displayName() ?: stringResource(R.string.net_nd_the_node)),
+            confirmLabel = stringResource(R.string.net_send),
             destructive = cmd.name == Hc2NodeCommandName.RESOLVE_CONFLICT,
             onConfirm = {
                 confirm = null
@@ -610,9 +611,9 @@ fun NodeDetailView(navController: NavHostController, mainPadding: PaddingValues)
 
     if (showForget) {
         ConfirmDialog(
-            title = "Forget direct connection?",
-            text = "The address and API key are removed from this device. The node itself is not changed.",
-            confirmLabel = "Forget",
+            title = stringResource(R.string.net_nd_forget_title),
+            text = stringResource(R.string.net_nd_forget_text),
+            confirmLabel = stringResource(R.string.net_nd_forget),
             destructive = true,
             onConfirm = {
                 showForget = false
@@ -636,9 +637,9 @@ fun NodeDetailView(navController: NavHostController, mainPadding: PaddingValues)
 
     disableModule?.let { name ->
         ConfirmDialog(
-            title = "Disable $name?",
-            text = "Disable $name? Services of this module stop on the node, e.g. DNS for your network.",
-            confirmLabel = "Disable",
+            title = stringResource(R.string.net_nd_disable_title, name),
+            text = stringResource(R.string.net_nd_disable_text, name),
+            confirmLabel = stringResource(R.string.net_disable),
             destructive = true,
             onConfirm = { disableModule = null; setModule(name, false) },
             onDismiss = { disableModule = null }
@@ -670,32 +671,32 @@ private fun NodeHeader(
     val version = (status?.node?.version ?: node.version)?.takeIf { it.isNotBlank() }?.let { "v$it" }
     val (chipText, chipColor) = if (local) live.chip() else {
         val online = node.online == true
-        (if (online) "Online" else "Offline") to colorResource(if (online) R.color.ipv64_green else R.color.ipv64_gray)
+        (if (online) stringResource(R.string.net_online) else stringResource(R.string.net_offline)) to colorResource(if (online) R.color.ipv64_green else R.color.ipv64_gray)
     }
     ListGroup {
         if (local && live.failing) {
-            GroupText(rejected ?: LOST_TEXT, error = true)
+            GroupText(rejected ?: stringResource(R.string.net_nd_lost), error = true)
             // Auch bei nicht erreichbarer Node (z. B. neue IP), nicht nur bei abgelehntem Key
-            TextButton(onClick = onSetupLocal, modifier = Modifier.padding(horizontal = 8.dp)) { Text("Edit connection") }
+            TextButton(onClick = onSetupLocal, modifier = Modifier.padding(horizontal = 8.dp)) { Text(stringResource(R.string.net_nd_edit_connection)) }
         }
         if (local && otherNodeId != null) {
-            GroupText("This address belongs to another node ($otherNodeId). Forget the direct connection and connect again.", error = true)
+            GroupText(stringResource(R.string.net_nd_other_node, otherNodeId), error = true)
         }
         ListRow(
             title = node.displayName(),
             subtitle = listOfNotNull(
                 version,
-                if (local) "Direct " + (host?.toHttpUrlOrNull()?.host ?: host)
-                else listOfNotNull("Cloud", node.lastSeen?.let { "seen ${it.formatRelative()}" }).joinToString(" · ")
+                if (local) stringResource(R.string.net_nd_direct_host, host?.toHttpUrlOrNull()?.host ?: host.orEmpty())
+                else listOfNotNull(stringResource(R.string.net_nd_cloud), node.lastSeen?.let { stringResource(R.string.net_node_seen, it.formatRelative()) }).joinToString(" · ")
             ).joinToString(" · "),
             trailing = { StatusChip(chipText, chipColor) }
         )
         if (local) {
             if (live.lastOk > 0) UpdatedText(live.lastOk, clock)
-            status?.link?.lastError?.takeIf { it.isNotBlank() }?.let { GroupText("Last error: $it", error = true) }
+            status?.link?.lastError?.takeIf { it.isNotBlank() }?.let { GroupText(stringResource(R.string.net_nd_last_error, it), error = true) }
         } else {
             GroupDivider()
-            ListRow(title = "Set up direct access", icon = R.drawable.lan_24px, onClick = onSetupLocal)
+            ListRow(title = stringResource(R.string.net_nd_setup_direct), icon = R.drawable.lan_24px, onClick = onSetupLocal)
         }
     }
 }
@@ -707,31 +708,32 @@ private fun NodeStatTiles(node: Hc2NodeDetail, status: NodeStatus?, local: Boole
     val conflicts: Number? = link?.conflicts ?: node.conflicts
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
         val tile = Modifier.fillMaxHeight()
-        if (local) StatTile(status?.node?.uptimeSeconds?.formatDuration() ?: "–", "Uptime", tile.weight(1.5f))
-        else StatTile(node.lastSync?.formatRelative() ?: "–", "Last sync", tile.weight(1f))
-        if (cloud) StatTile(node.checks.size.toString(), "Checks", tile.weight(1f))
-        StatTile((link?.outbox ?: node.outboxSize)?.toString() ?: "–", "Outbox", tile.weight(1f))
+        if (local) StatTile(status?.node?.uptimeSeconds?.formatDuration() ?: "–", stringResource(R.string.net_nd_uptime), tile.weight(1.5f))
+        else StatTile(node.lastSync?.formatRelative() ?: "–", stringResource(R.string.net_nd_last_sync), tile.weight(1f))
+        if (cloud) StatTile(node.checks.size.toString(), stringResource(R.string.net_nd_checks_tile), tile.weight(1f))
+        StatTile((link?.outbox ?: node.outboxSize)?.toString() ?: "–", stringResource(R.string.net_nd_outbox), tile.weight(1f))
         StatTile(
-            conflicts?.toString() ?: "–", "Conflicts", tile.weight(1f),
+            conflicts?.toString() ?: "–", stringResource(R.string.net_nd_conflicts), tile.weight(1f),
             valueColor = if ((conflicts?.toLong() ?: 0L) > 0) MaterialTheme.colorScheme.error else androidx.compose.ui.graphics.Color.Unspecified
         )
     }
 }
 
 // Aufklappbare Fakten; lokale Werte nur mit Zugang
+@Composable
 private fun nodeDetailItems(node: Hc2NodeDetail, status: NodeStatus?, localUrl: String?, cloud: Boolean): List<InfoItem> {
     val st = status?.node
     return listOfNotNull(
-        InfoItem("Node ID", node.nodeId, copyable = true, monospace = true),
-        InfoItem("Version", st?.version ?: node.version),
-        InfoItem("Location", node.location),
-        InfoItem("Time zone", node.timezone),
-        node.hub?.takeIf { it.isNotBlank() }?.let { InfoItem("Hub", it) },
-        InfoItem("Linked", node.linkedAt?.formatGermanTime()),
-        InfoItem("Remote management", node.remoteMgmt.label()).takeIf { cloud },
-        localUrl?.let { InfoItem("Started", st?.startedAt?.formatGermanTime()) },
-        localUrl?.let { InfoItem("Database", st?.databaseBytes?.formatBytes()) },
-        localUrl?.let { InfoItem("Direct address", it, copyable = true, monospace = true) }
+        InfoItem(stringResource(R.string.net_nd_node_id), node.nodeId, copyable = true, monospace = true),
+        InfoItem(stringResource(R.string.net_nd_version), st?.version ?: node.version),
+        InfoItem(stringResource(R.string.net_nd_location), node.location),
+        InfoItem(stringResource(R.string.net_nd_timezone), node.timezone),
+        node.hub?.takeIf { it.isNotBlank() }?.let { InfoItem(stringResource(R.string.net_nd_hub), it) },
+        InfoItem(stringResource(R.string.net_nd_linked), node.linkedAt?.formatGermanTime()),
+        InfoItem(stringResource(R.string.net_nd_remote_mgmt), node.remoteMgmt.label()).takeIf { cloud },
+        localUrl?.let { InfoItem(stringResource(R.string.net_nd_started), st?.startedAt?.formatGermanTime()) },
+        localUrl?.let { InfoItem(stringResource(R.string.net_nd_database), st?.databaseBytes?.formatBytes()) },
+        localUrl?.let { InfoItem(stringResource(R.string.net_nd_direct_address), it, copyable = true, monospace = true) }
     )
 }
 

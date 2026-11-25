@@ -43,6 +43,8 @@ import de.rpicloud.ipv64net.main.views.common.SectionHeader
 import de.rpicloud.ipv64net.models.Tab
 import de.rpicloud.ipv64net.models.Tabs
 import de.rpicloud.ipv64net.models.User
+import androidx.compose.ui.res.stringResource
+import de.rpicloud.ipv64net.helper.AppStrings
 
 @SuppressLint("UnrememberedGetBackStackEntry")
 @OptIn(ExperimentalMaterial3Api::class)
@@ -73,14 +75,11 @@ fun AccountEditView(navController: NavHostController, mainPadding: PaddingValues
     fun onSave() {
         keyboardController?.hide()
         if (username.isEmpty()) {
-            errorDialogTitle = "Empty field"
-            errorDialogText = "Please fill the Username field!"
+            errorDialogTitle = AppStrings.get(R.string.app_account_edit_empty_title)
+            errorDialogText = AppStrings.get(R.string.app_account_edit_empty_text)
             errorDialogButtonText = R.string.retry
             showDialog = true
             return
-        }
-        if (information.isEmpty()) {
-            information = "No Information"
         }
 
         val user = User.list.firstOrNull { it.ApiKey == apikey }
@@ -109,12 +108,12 @@ fun AccountEditView(navController: NavHostController, mainPadding: PaddingValues
                     IconButton(onClick = { navController.popBackStack() }) {
                         Icon(
                             painter = painterResource(id = R.drawable.arrow_back_24px),
-                            contentDescription = "Close"
+                            contentDescription = stringResource(R.string.app_close)
                         )
                     }
                 },
                 title = {
-                    Text("Edit User")
+                    Text(stringResource(R.string.app_account_edit_title))
                 }, modifier = Modifier.statusBarsPadding(),
                 actions = {
                     IconButton(
@@ -123,13 +122,13 @@ fun AccountEditView(navController: NavHostController, mainPadding: PaddingValues
                     ) {
                         Icon(
                             painter = painterResource(id = R.drawable.delete_24px),
-                            contentDescription = "Remove account from this app"
+                            contentDescription = stringResource(R.string.app_account_remove_title)
                         )
                     }
                     IconButton(onClick = { onSave() }) {
                         Icon(
                             painter = painterResource(id = R.drawable.save_24px),
-                            contentDescription = "Save"
+                            contentDescription = stringResource(R.string.app_save)
                         )
                     }
                 }
@@ -153,12 +152,12 @@ fun AccountEditView(navController: NavHostController, mainPadding: PaddingValues
                 contentPadding = PaddingValues(16.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                item(key = "details_header") { SectionHeader("Account") }
+                item(key = "details_header") { SectionHeader(stringResource(R.string.app_account_section)) }
                 item(key = "username") {
                     OutlinedTextField(
                         value = username,
                         singleLine = true,
-                        label = { Text("Username") },
+                        label = { Text(stringResource(R.string.app_username)) },
                         textStyle = MaterialTheme.typography.bodyMedium,
                         modifier = Modifier.fillMaxWidth(),
                         onValueChange = { newText -> username = newText },
@@ -168,7 +167,7 @@ fun AccountEditView(navController: NavHostController, mainPadding: PaddingValues
                     OutlinedTextField(
                         value = information,
                         singleLine = true,
-                        label = { Text("Information") },
+                        label = { Text(stringResource(R.string.app_information)) },
                         textStyle = MaterialTheme.typography.bodyMedium,
                         modifier = Modifier.fillMaxWidth(),
                         onValueChange = { newText -> information = newText },
@@ -176,7 +175,7 @@ fun AccountEditView(navController: NavHostController, mainPadding: PaddingValues
                 }
                 item(key = "remove_hint") {
                     Text(
-                        "Removes this entry from this device only. The account and its API key stay valid on ipv64.net.",
+                        stringResource(R.string.app_account_edit_hint),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -196,13 +195,13 @@ fun AccountEditView(navController: NavHostController, mainPadding: PaddingValues
 
     userToRemove?.let { user ->
         ConfirmDialog(
-            title = "Remove account from this app?",
+            title = stringResource(R.string.app_account_remove_title),
             text = accountRemovalConfirmText(
                 user,
                 isActive = PreferencesManager.loadString(ctx, "APIKEY") == user.ApiKey,
                 remaining = User.list
             ),
-            confirmLabel = "Remove",
+            confirmLabel = stringResource(R.string.app_account_remove),
             destructive = true,
             onConfirm = {
                 userToRemove = null

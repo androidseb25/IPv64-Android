@@ -1,5 +1,7 @@
 package de.rpicloud.ipv64net.main.views.network
 
+import de.rpicloud.ipv64net.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -56,7 +58,7 @@ private fun ModeCard(mode: Int, selected: Boolean, selectable: Boolean, onClick:
         if (selectable) RadioButton(selected, onClick) else Spacer(Modifier.width(48.dp))
         Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             val alpha = if (selectable) 1f else 0.6f
-            Text("Mode $mode · $title", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface.copy(alpha = alpha))
+            Text(stringResource(R.string.net_cdn_mode_title, mode, title), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface.copy(alpha = alpha))
             Text(desc, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = alpha))
             cdnModeFlow(mode)?.let {
                 Text(it, style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = alpha))
@@ -74,19 +76,18 @@ fun CdnModeSheet(hostLabel: String?, onConfirm: (mode: Int, healthcheck: Boolean
     var hc by remember { mutableStateOf(false) }
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("Enable CDN64", style = MaterialTheme.typography.titleLarge)
+            Text(stringResource(R.string.net_cdn_enable64), style = MaterialTheme.typography.titleLarge)
             hostLabel?.let { Text(it, style = MaterialTheme.typography.titleSmall) }
             Text(
-                "Makes this host reachable from the internet via the ipv64 CDN64 servers, over IPv4 and IPv6. " +
-                    "The node builds a tunnel outwards; no port needs to be open at home.",
+                stringResource(R.string.net_cdn_enable64_intro),
                 style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             listOf(1, 2, 3).forEach { m -> ModeCard(m, selected = mode == m, selectable = m != 3) { mode = m } }
             Row(Modifier.fillMaxWidth().clickable { hc = !hc }, verticalAlignment = Alignment.CenterVertically) {
                 Checkbox(hc, { hc = it })
-                Text("Create healthcheck")
+                Text(stringResource(R.string.net_cdn_create_hc))
             }
-            Button(onClick = { onConfirm(mode, hc) }, modifier = Modifier.fillMaxWidth()) { Text("Enable") }
+            Button(onClick = { onConfirm(mode, hc) }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.net_enable)) }
         }
     }
 }
@@ -103,8 +104,8 @@ fun CdnEnableFlow(choices: List<CdnHostChoice>, onEnable: (CdnHostChoice, Int, B
     }
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Enable CDN64 for a proxy host", style = MaterialTheme.typography.titleLarge)
-            if (choices.isEmpty()) Text("All proxy hosts already use CDN64.", style = MaterialTheme.typography.bodyMedium)
+            Text(stringResource(R.string.net_cdn_enable_for_host), style = MaterialTheme.typography.titleLarge)
+            if (choices.isEmpty()) Text(stringResource(R.string.net_cdn_all_hosts_used), style = MaterialTheme.typography.bodyMedium)
             LazyColumn {
                 items(choices.sortedBy { it.label.lowercase() }, key = { "${it.nodeId}/${it.hostId}" }) { c ->
                     Column(Modifier.fillMaxWidth().clickable { picked = c }.padding(vertical = 10.dp)) {
@@ -122,7 +123,7 @@ internal fun CloudCdnEnableFlow(exclude: Set<String>, onEnable: (CloudCdnInput) 
     var domain by remember { mutableStateOf<String?>(null) }
     val zone = domain
     if (zone == null) {
-        DomainPickerDialog(title = "Add domain to CDN64", onPick = { domain = it }, onDismiss = onDismiss)
+        DomainPickerDialog(title = stringResource(R.string.net_cdn_add_domain), onPick = { domain = it }, onDismiss = onDismiss)
         return
     }
 
@@ -135,23 +136,23 @@ internal fun CloudCdnEnableFlow(exclude: Set<String>, onEnable: (CloudCdnInput) 
     val alreadyEnabled = fqdn in exclude
     val parsedPort = parsePort(port)
     ActionSheet(
-        title = "Enable CDN64 without Node64",
-        subtitle = "CDN64 changes this name’s DNS to route visitors through its servers.",
+        title = stringResource(R.string.net_cdn_enable_no_node),
+        subtitle = stringResource(R.string.net_cdn_enable_no_node_sub),
         onDismiss = onDismiss,
-        confirmLabel = "Enable",
+        confirmLabel = stringResource(R.string.net_enable),
         confirmEnabled = inZone && !alreadyEnabled && (port.isBlank() || parsedPort != null),
         onConfirm = { onEnable(CloudCdnInput(fqdn, target.trim(), scheme, parsedPort)) }
     ) {
         FormTextField(
-            "Domain name", name, { name = it },
+            stringResource(R.string.net_cdn_domain_name), name, { name = it },
             supporting = when {
-                !inZone -> "Enter $zone or a subdomain."
-                alreadyEnabled -> "This name is already in CDN64 or its domain is in the old CDN."
-                else -> "Enter the domain or a subdomain."
+                !inZone -> stringResource(R.string.net_cdn_enter_zone, zone)
+                alreadyEnabled -> stringResource(R.string.net_cdn_already)
+                else -> stringResource(R.string.net_cdn_enter_domain)
             }
         )
-        FormTextField("Origin", target, { target = it }, supporting = "Leave empty to use this name’s existing public A/AAAA records.")
-        FormDropdown("Origin protocol", scheme, listOf("https", "http"), { it.uppercase() }, { scheme = it })
-        FormTextField("Origin port", port, { port = it }, keyboardType = KeyboardType.Number, placeholder = if (scheme == "https") "443" else "80")
+        FormTextField(stringResource(R.string.net_cdn_origin), target, { target = it }, supporting = stringResource(R.string.net_cdn_origin_hint))
+        FormDropdown(stringResource(R.string.net_cdn_origin_protocol), scheme, listOf("https", "http"), { it.uppercase() }, { scheme = it })
+        FormTextField(stringResource(R.string.net_cdn_origin_port), port, { port = it }, keyboardType = KeyboardType.Number, placeholder = if (scheme == "https") "443" else "80")
     }
 }

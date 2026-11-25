@@ -5,6 +5,8 @@ import android.util.Log
 import com.secntfy.android.NtfyException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import androidx.annotation.StringRes
+import de.rpicloud.ipv64net.R
 
 internal object SecNtfyLog {
     private const val KEY = "SECNTFY_LOG"
@@ -12,8 +14,9 @@ internal object SecNtfyLog {
     private val changes = MutableStateFlow(0L)
     val revision = changes.asStateFlow()
 
-    enum class Status(val code: String, val label: String) {
-        INFO("I", "Info"), SUCCESS("S", "Success"), FAILED("F", "Failed"), SKIPPED("K", "Skipped")
+    enum class Status(val code: String, @StringRes val labelRes: Int) {
+        INFO("I", R.string.app_ntfylog_info), SUCCESS("S", R.string.app_ntfylog_success),
+        FAILED("F", R.string.app_ntfylog_failed), SKIPPED("K", R.string.app_ntfylog_skipped)
     }
 
     data class Entry(val time: Long, val message: String, val status: Status)

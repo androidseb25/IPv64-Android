@@ -14,14 +14,17 @@ android {
         minSdk = 31
         //noinspection OldTargetApi
         targetSdk = 36
-        versionCode = 25
-        versionName = "2.2.1"
+        versionCode = 26
+        versionName = "2.3.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         vectorDrawables {
             useSupportLibrary = true
         }
     }
+
+    // In-app language switch: Play must ship every language, not just the device's.
+    bundle { language { enableSplit = false } }
 
     buildTypes {
         // -PmockApi=http://10.0.2.2:8064 leitet alle Cloud-Anfragen an tools/mockapi (nur Debug; Release bleibt leer)

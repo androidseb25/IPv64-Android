@@ -1,5 +1,6 @@
 package de.rpicloud.ipv64net.main.views.network
 
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -75,11 +76,12 @@ private fun CdnDomainDetail.toForm(): CdnForm = CdnForm(
     aclMode = proxy?.accessList?.mode ?: CdnAccessListMode.ALLOWLIST,
 )
 
-private fun CdnFrontend.hint(): String = when (this) {
-    CdnFrontend.HTTP -> "Visitors connect without encryption."
-    CdnFrontend.HTTPS_REDIRECT -> "HTTP requests are redirected to HTTPS. A Let's Encrypt certificate is issued."
-    CdnFrontend.HTTP_AND_HTTPS -> "Both HTTP and HTTPS are served. A Let's Encrypt certificate is issued."
-}
+@Composable
+private fun CdnFrontend.hint(): String = stringResource(when (this) {
+    CdnFrontend.HTTP -> R.string.net_cdn_hint_http
+    CdnFrontend.HTTPS_REDIRECT -> R.string.net_cdn_hint_redirect
+    CdnFrontend.HTTP_AND_HTTPS -> R.string.net_cdn_hint_both
+})
 
 /**
  * Proxy-Einstellungen einer CDN-Domain. Anfragen: keine, wenn die Details vom Detail-Screen im [CdnDetailStore]
@@ -95,9 +97,9 @@ fun CdnSettingsView(navController: NavHostController, mainPadding: PaddingValues
     var original by remember { mutableStateOf(token?.let { CdnDetailStore.get(it) }) }
     var initial by remember { mutableStateOf(original?.toForm()) }
     var form by remember { mutableStateOf(original?.toForm()) }
-    var portError by remember { mutableStateOf<String?>(null) }
-    var timeError by remember { mutableStateOf<String?>(null) }
-    var sizeError by remember { mutableStateOf<String?>(null) }
+    var portError by remember { mutableStateOf<Int?>(null) }
+    var timeError by remember { mutableStateOf<Int?>(null) }
+    var sizeError by remember { mutableStateOf<Int?>(null) }
 
     fun loadInitial() {
         val t = token ?: return
@@ -127,7 +129,7 @@ fun CdnSettingsView(navController: NavHostController, mainPadding: PaddingValues
         // Unbekannter Port (leer) bleibt unverändert, solange nichts eingetragen wird
         val port = parsePort(f.port)
         if (port == null && (f.port.isNotBlank() || start.port.isNotBlank())) {
-            portError = "Enter a port between 1 and 65535."
+            portError = R.string.net_map_port_err
             return
         }
         var minutes: Int? = null
@@ -135,12 +137,12 @@ fun CdnSettingsView(navController: NavHostController, mainPadding: PaddingValues
         if (f.cacheEnabled) {
             minutes = parsePort(f.cacheMinutes, 1..600)
             if (minutes == null) {
-                timeError = "Enter 1 to 600 minutes."
+                timeError = R.string.net_cdn_minutes_err
                 return
             }
             size = f.cacheSizeMb.trim().toIntOrNull()?.takeIf { it >= 1 }
             if (size == null) {
-                sizeError = "Enter a size of at least 1 MB."
+                sizeError = R.string.net_cdn_size_err
                 return
             }
         }
@@ -171,7 +173,7 @@ fun CdnSettingsView(navController: NavHostController, mainPadding: PaddingValues
             navController.popBackStack()
             return
         }
-        req.launch(scope, spinner = "Saving...") {
+        req.launch(scope, spinner = ctx.getString(R.string.net_saving)) {
             val updated = ipv64Retrying { IPv64Client.get(ctx).cdn.update(t, request) }
             if (updated.id != null) {
                 // Die PATCH-Antwort kann ohne Mappings kommen: bekannte Mappings behalten
@@ -193,14 +195,14 @@ fun CdnSettingsView(navController: NavHostController, mainPadding: PaddingValues
         mainPadding = mainPadding,
         actions = {
             IconButton(onClick = { save() }, enabled = !req.isBusy && req.notAvailable == null && form != null) {
-                Icon(painterResource(R.drawable.save_24px), contentDescription = "Save")
+                Icon(painterResource(R.drawable.save_24px), contentDescription = stringResource(R.string.net_save))
             }
         }
     ) {
         val unavailable = req.notAvailable
         val f = form
         when {
-            token == null -> EmptyState("CDN domain not found.")
+            token == null -> EmptyState(stringResource(R.string.net_cdn_not_found))
             unavailable != null -> NotAvailableView(PlanFeature.CDN.label, unavailable)
             f == null -> Box(modifier = Modifier)
             else -> Column(
@@ -215,12 +217,12 @@ fun CdnSettingsView(navController: NavHostController, mainPadding: PaddingValues
                     style = MaterialTheme.typography.titleMedium
                 )
 
-                FormSection("Visitors") {
+                FormSection(stringResource(R.string.net_cdn_sec_visitors)) {
                     FormDropdown(
-                        label = "Frontend",
+                        label = stringResource(R.string.net_cdn_frontend),
                         value = f.frontend,
                         options = CdnFrontend.entries.toList(),
-                        labelOf = { it.frontendLabel() },
+                        labelOf = { ctx.getString(it.frontendRes()) },
                         onSelect = { form = f.copy(frontend = it) }
                     )
                     Text(
@@ -230,68 +232,67 @@ fun CdnSettingsView(navController: NavHostController, mainPadding: PaddingValues
                     )
                 }
 
-                FormSection("Your server") {
+                FormSection(stringResource(R.string.net_cdn_sec_server)) {
                     FormDropdown(
-                        label = "Protocol",
+                        label = stringResource(R.string.net_map_protocol),
                         value = f.scheme,
                         options = CdnBackendScheme.entries.toList(),
                         labelOf = { it.schemeLabel() },
                         onSelect = { form = f.copy(scheme = it) }
                     )
                     FormNumberField(
-                        label = "Port",
+                        label = stringResource(R.string.net_port),
                         value = f.port,
                         onValue = { form = f.copy(port = it); portError = null },
-                        supporting = portError
+                        supporting = portError?.let { stringResource(it) }
                     )
                     FormSwitchRow(
-                        label = "WebSocket",
+                        label = stringResource(R.string.net_websocket),
                         checked = f.websocket,
                         onChange = { form = f.copy(websocket = it) },
-                        supporting = if (proxyOn) "Allows WebSocket connections through the proxy."
-                        else "Only available while the reverse proxy is switched on.",
+                        supporting = if (proxyOn) stringResource(R.string.net_cdn_ws_on)
+                        else stringResource(R.string.net_cdn_ws_off),
                         enabled = proxyOn || f.websocket
                     )
                 }
 
-                FormSection("Cache") {
+                FormSection(stringResource(R.string.net_cache)) {
                     FormSwitchRow(
-                        label = "Cache responses",
+                        label = stringResource(R.string.net_cdn_cache_responses),
                         checked = f.cacheEnabled,
                         onChange = { form = f.copy(cacheEnabled = it) }
                     )
                     if (f.cacheEnabled) {
                         FormNumberField(
-                            label = "Cache duration (minutes)",
+                            label = stringResource(R.string.net_cdn_cache_minutes),
                             value = f.cacheMinutes,
                             onValue = { form = f.copy(cacheMinutes = it); timeError = null },
-                            supporting = timeError ?: "1 to 600 minutes."
+                            supporting = timeError?.let { stringResource(it) } ?: stringResource(R.string.net_cdn_cache_minutes_hint)
                         )
                         FormNumberField(
-                            label = "Cache size (MB)",
+                            label = stringResource(R.string.net_cdn_cache_size),
                             value = f.cacheSizeMb,
                             onValue = { form = f.copy(cacheSizeMb = it); sizeError = null },
-                            supporting = sizeError ?: "At least 1 MB, up to the limit of your plan."
+                            supporting = sizeError?.let { stringResource(it) } ?: stringResource(R.string.net_cdn_cache_size_hint)
                         )
                     }
                 }
 
-                FormSection("Access list") {
+                FormSection(stringResource(R.string.net_access_list)) {
                     FormSwitchRow(
-                        label = "Use access list",
+                        label = stringResource(R.string.net_cdn_use_acl),
                         checked = f.aclEnabled,
                         onChange = { form = f.copy(aclEnabled = it) },
                         supporting = if (f.aclEnabled && f.aclMode == CdnAccessListMode.ALLOWLIST)
-                            "Entries are managed on the CDN page. Only listed addresses can reach this site: " +
-                                    "make sure your own address is in the list."
-                        else "Entries are managed on the CDN page."
+                            stringResource(R.string.net_cdn_acl_hint_allow)
+                        else stringResource(R.string.net_cdn_acl_hint)
                     )
                     if (f.aclEnabled) {
                         FormDropdown(
-                            label = "Mode",
+                            label = stringResource(R.string.net_mode),
                             value = f.aclMode,
                             options = CdnAccessListMode.entries.toList(),
-                            labelOf = { it.accessModeLabel() },
+                            labelOf = { ctx.getString(it.accessModeRes()) },
                             onSelect = { form = f.copy(aclMode = it) }
                         )
                     }
@@ -302,4 +303,5 @@ fun CdnSettingsView(navController: NavHostController, mainPadding: PaddingValues
     RequestStateHost(req)
 }
 
+@Composable
 private fun CdnDomainDetail.displayDomain(): String = toCdnDomain().displayName()

@@ -1,5 +1,6 @@
 package de.rpicloud.ipv64net.main.views.security
 
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -96,7 +97,7 @@ fun HoneypotView(navController: NavHostController, mainPadding: PaddingValues) {
         val quiet = pull || (!force && HoneypotStatsCache.peek(ctx) != null)
         req.launch(
             scope,
-            spinner = if (quiet) null else "Loading...",
+            spinner = if (quiet) null else ctx.getString(R.string.mon_loading),
             retry = { load(true) },
             onFinally = { refreshing = false }
         ) {
@@ -112,7 +113,7 @@ fun HoneypotView(navController: NavHostController, mainPadding: PaddingValues) {
     fun loadToken() {
         // Kein retry-Lambda und keine Ablage im Cache: der Token bleibt nur im Screen-State
         val gen = tokenGen[0]
-        req.launch(scope, spinner = "Loading token...") {
+        req.launch(scope, spinner = ctx.getString(R.string.mon_hp_loading_token)) {
             val client = IPv64Client.get(ctx)
             val t = ipv64Retrying { client.honeypot.listToken() }
             if (tokenGen[0] == gen) token = t
@@ -134,7 +135,7 @@ fun HoneypotView(navController: NavHostController, mainPadding: PaddingValues) {
             cloud?.let { statsContent(it, withOverview = false) }
             nodes?.let { nodeShareContent(it) }
             if (!loaded) {
-                item(key = "loading") { EmptyState(if (req.isBusy) "Loading..." else "No data.") }
+                item(key = "loading") { EmptyState(stringResource(if (req.isBusy) R.string.mon_loading else R.string.mon_hp_no_data)) }
             } else {
                 stats?.let { honeypotContent(it, sensors) }
             }
@@ -152,10 +153,9 @@ fun HoneypotView(navController: NavHostController, mainPadding: PaddingValues) {
 
     if (confirmToken) {
         ConfirmDialog(
-            title = "Show list token?",
-            text = "This creates your personal token if you do not have one yet. Keep it secret: anyone with the " +
-                    "token can fetch your live blocklist.",
-            confirmLabel = "Show token",
+            title = stringResource(R.string.mon_hp_tok_title),
+            text = stringResource(R.string.mon_hp_tok_text),
+            confirmLabel = stringResource(R.string.mon_hp_tok_show),
             onConfirm = { confirmToken = false; loadToken() },
             onDismiss = { confirmToken = false }
         )
@@ -165,13 +165,13 @@ fun HoneypotView(navController: NavHostController, mainPadding: PaddingValues) {
 
 @Composable
 private fun TokenCard(token: HoneypotListToken?, busy: Boolean, onShow: () -> Unit, onHide: () -> Unit) {
-    FormSection(title = "Blocklist token") {
+    FormSection(title = stringResource(R.string.mon_hp_blocklist_token)) {
         if (token == null) {
             Text(
-                "Your personal token gives access to the live v64 blocklist.",
+                stringResource(R.string.mon_hp_tok_desc),
                 style = MaterialTheme.typography.bodyMedium
             )
-            Button(onClick = onShow, enabled = !busy) { Text("Show list token") }
+            Button(onClick = onShow, enabled = !busy) { Text(stringResource(R.string.mon_hp_show_list)) }
         } else {
             // Screenshots sperren, solange der Token sichtbar ist
             SecureWindowEffect()
@@ -181,20 +181,20 @@ private fun TokenCard(token: HoneypotListToken?, busy: Boolean, onShow: () -> Un
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("List token", style = MaterialTheme.typography.titleSmall)
-                if (token.live == true) StatusChip("Live", colorResource(R.color.ipv64_green))
-                else StatusChip("Daily list", colorResource(R.color.ipv64_orange))
+                Text(stringResource(R.string.mon_hp_list_token), style = MaterialTheme.typography.titleSmall)
+                if (token.live == true) StatusChip(stringResource(R.string.mon_hp_live), colorResource(R.color.ipv64_green))
+                else StatusChip(stringResource(R.string.mon_hp_daily), colorResource(R.color.ipv64_orange))
             }
-            InfoRow("Token", token.token, copyable = true, sensitive = true, monospace = true)
-            InfoRow("List URL", url, copyable = true, sensitive = true, monospace = true)
+            InfoRow(stringResource(R.string.mon_hp_token), token.token, copyable = true, sensitive = true, monospace = true)
+            InfoRow(stringResource(R.string.mon_hp_list_url), url, copyable = true, sensitive = true, monospace = true)
             if (token.live != true) {
                 Text(
-                    "Live access is not available for your account right now. The list URL serves the daily state.",
+                    stringResource(R.string.mon_hp_no_live),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            OutlinedButton(onClick = onHide) { Text("Hide") }
+            OutlinedButton(onClick = onHide) { Text(stringResource(R.string.mon_hp_hide)) }
             ScreenshotProtectionHint()
         }
     }
@@ -208,22 +208,22 @@ private fun LazyListScope.honeypotContent(s: HoneypotStats, sensors: List<Honeyp
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                SectionHeader("Your contribution")
-                if (s.contributor == true) StatusChip("Contributor", colorResource(R.color.ipv64_green))
-                else StatusChip("Not contributing", colorResource(R.color.ipv64_gray))
+                SectionHeader(stringResource(R.string.mon_hp_contrib))
+                if (s.contributor == true) StatusChip(stringResource(R.string.mon_hp_contributor), colorResource(R.color.ipv64_green))
+                else StatusChip(stringResource(R.string.mon_hp_not_contrib), colorResource(R.color.ipv64_gray))
             }
             StatTiles(
                 listOf(
-                    "Sensors online" to "${(s.sensorsOnline ?: 0L).formatCount()} / ${(s.sensors ?: 0L).formatCount()}",
-                    "Events (24 h)" to (s.events24h ?: 0L).formatCount(),
-                    "Events (7 d)" to (s.events7d ?: 0L).formatCount(),
-                    "Sources (24 h)" to (s.sources24h ?: 0L).formatCount(),
-                    "Sources (7 d)" to (s.sources7d ?: 0L).formatCount()
+                    stringResource(R.string.mon_hp_sensors_online) to stringResource(R.string.mon_hp_of, (s.sensorsOnline ?: 0L).formatCount(), (s.sensors ?: 0L).formatCount()),
+                    stringResource(R.string.mon_hp_ev24) to (s.events24h ?: 0L).formatCount(),
+                    stringResource(R.string.mon_hp_ev7) to (s.events7d ?: 0L).formatCount(),
+                    stringResource(R.string.mon_hp_src24) to (s.sources24h ?: 0L).formatCount(),
+                    stringResource(R.string.mon_hp_src7) to (s.sources7d ?: 0L).formatCount()
                 )
             )
             s.lastReport?.let {
                 Text(
-                    "Last report ${it.formatRelative()}",
+                    stringResource(R.string.mon_hp_last_report, it.formatRelative()),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(start = 4.dp)
@@ -234,7 +234,7 @@ private fun LazyListScope.honeypotContent(s: HoneypotStats, sensors: List<Honeyp
 
     if (s.timeline.isNotEmpty()) {
         item(key = "hp_timeline") {
-            FormSection(title = "Events per day (7 days)") {
+            FormSection(title = stringResource(R.string.mon_hp_per_day)) {
                 SimpleBarChart(
                     values = s.timeline.map { it.events ?: 0L },
                     firstLabel = shortDay(s.timeline.first().day),
@@ -246,9 +246,9 @@ private fun LazyListScope.honeypotContent(s: HoneypotStats, sensors: List<Honeyp
         }
     }
     item(key = "sensors") {
-        ListGroup("Sensors") {
+        ListGroup(stringResource(R.string.mon_hp_sensors)) {
             if (sensors.isEmpty()) {
-                EmptyState("You have no sensors yet. Sensors are provided by the Node64 honeypot module.")
+                EmptyState(stringResource(R.string.mon_hp_no_sensors))
             } else {
                 sensors.forEachIndexed { i, sensor ->
                     if (i > 0) GroupDivider()
@@ -263,11 +263,11 @@ private fun LazyListScope.honeypotContent(s: HoneypotStats, sensors: List<Honeyp
 private fun SensorRow(sensor: HoneypotSensor) {
     val meta = listOfNotNull(sensor.profile, sensor.mode, sensor.version?.let { "v$it" }).joinToString(" · ")
     val subtitle = listOfNotNull(
-        meta.takeIf { it.isNotEmpty() }?.let { "Profile: $it" },
-        sensor.lastSeen?.let { "Last report ${it.formatRelative()}" },
-        sensor.reports?.let { "Reports: ${it.formatCount()}" },
-        "Events (24 h / 7 d): ${(sensor.events24h ?: 0L).formatCount()} / ${(sensor.events7d ?: 0L).formatCount()}",
-        "Sources (24 h / 7 d): ${(sensor.sources24h ?: 0L).formatCount()} / ${(sensor.sources7d ?: 0L).formatCount()}"
+        meta.takeIf { it.isNotEmpty() }?.let { stringResource(R.string.mon_hp_profile, it) },
+        sensor.lastSeen?.let { stringResource(R.string.mon_hp_last_report, it.formatRelative()) },
+        sensor.reports?.let { stringResource(R.string.mon_hp_reports, it.formatCount()) },
+        stringResource(R.string.mon_hp_ev_pair, (sensor.events24h ?: 0L).formatCount(), (sensor.events7d ?: 0L).formatCount()),
+        stringResource(R.string.mon_hp_src_pair, (sensor.sources24h ?: 0L).formatCount(), (sensor.sources7d ?: 0L).formatCount())
     ).joinToString("\n")
     ListRow(
         // Nur der Anfang der UUID, die Zeile bleibt übersichtlich
@@ -276,9 +276,9 @@ private fun SensorRow(sensor: HoneypotSensor) {
         subtitleMaxLines = 5,
         trailing = {
             when {
-                sensor.disabled == true -> StatusChip("Disabled", colorResource(R.color.ipv64_gray))
-                sensor.online == true -> StatusChip("Online", colorResource(R.color.ipv64_green))
-                else -> StatusChip("Offline", colorResource(R.color.ipv64_red))
+                sensor.disabled == true -> StatusChip(stringResource(R.string.mon_hp_disabled), colorResource(R.color.ipv64_gray))
+                sensor.online == true -> StatusChip(stringResource(R.string.mon_hp_online), colorResource(R.color.ipv64_green))
+                else -> StatusChip(stringResource(R.string.mon_hp_offline), colorResource(R.color.ipv64_red))
             }
         }
     )
@@ -287,14 +287,14 @@ private fun SensorRow(sensor: HoneypotSensor) {
 private fun LazyListScope.networkContent(c: ThreatStats?) {
     item(key = "network") {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            SectionHeader("ipv64.net network", Modifier.padding(start = 4.dp))
+            SectionHeader(stringResource(R.string.mon_hp_network), Modifier.padding(start = 4.dp))
             c?.let {
                 StatTiles(
                     listOf(
-                        "Sensors online" to (it.sensors?.online ?: 0L).formatCount(),
-                        "Attacks (24 h)" to (it.attacks24h?.events ?: 0L).formatCount(),
-                        "Attacker IPs (24 h)" to (it.attacks24h?.sources ?: 0L).formatCount(),
-                        "Blocklist size" to (it.lists["v64"] ?: 0L).formatCount()
+                        stringResource(R.string.mon_hp_sensors_online) to (it.sensors?.online ?: 0L).formatCount(),
+                        stringResource(R.string.mon_hp_attacks24) to (it.attacks24h?.events ?: 0L).formatCount(),
+                        stringResource(R.string.mon_hp_ips24) to (it.attacks24h?.sources ?: 0L).formatCount(),
+                        stringResource(R.string.mon_hp_blocklist) to (it.lists["v64"] ?: 0L).formatCount()
                     )
                 )
             }
@@ -305,12 +305,12 @@ private fun LazyListScope.networkContent(c: ThreatStats?) {
 private fun LazyListScope.nodeShareContent(nodes: List<Hc2Node>) {
     item(key = "nodeshare") {
         val active = nodes.count { n -> n.modules.any { it.equals("honeypot", ignoreCase = true) } }
-        FormSection(title = "Your nodes") {
+        FormSection(title = stringResource(R.string.mon_hp_your_nodes)) {
             if (nodes.isEmpty()) {
-                Text("No nodes linked yet.", style = MaterialTheme.typography.bodyMedium)
+                Text(stringResource(R.string.mon_hp_no_nodes), style = MaterialTheme.typography.bodyMedium)
             } else {
                 Text(
-                    "$active of ${nodes.size} nodes run the honeypot",
+                    stringResource(R.string.mon_hp_nodes_run, active, nodes.size),
                     style = MaterialTheme.typography.titleSmall
                 )
                 LinearProgressIndicator(progress = { active / nodes.size.toFloat() }, modifier = Modifier.fillMaxWidth())

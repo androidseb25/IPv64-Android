@@ -1,5 +1,6 @@
 package de.rpicloud.ipv64net.main.views.network
 
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -72,24 +73,25 @@ fun LinkNodeDialog(
     var location by remember { mutableStateOf("") }
     var mgmt by remember { mutableStateOf(Hc2RemoteMgmt.FULL) }
     val valid = code.length == 8
+    val ctx = androidx.compose.ui.platform.LocalContext.current
 
     ActionSheet(
-        title = "Link node",
+        title = stringResource(R.string.net_link_title),
         onDismiss = onDismiss,
         dismissible = !busy,
-        confirmLabel = "Link",
+        confirmLabel = stringResource(R.string.net_link),
         confirmEnabled = valid && !busy,
         onConfirm = { onConfirm(code.formatLinkCode(), location.trim().takeIf { it.isNotEmpty() }, mgmt) }
     ) {
         Text(
-            "Open \"ipv64 link\" on your Node64 to get an 8-character code. After linking, the node fetches its access token by itself.",
+            stringResource(R.string.net_link_intro),
             style = MaterialTheme.typography.bodyMedium
         )
-        SectionHeader("Node")
+        SectionHeader(stringResource(R.string.net_node))
         OutlinedTextField(
             value = code,
             onValueChange = { code = it.normalizeLinkCode() },
-            label = { Text("Code") },
+            label = { Text(stringResource(R.string.net_code)) },
             placeholder = { Text("ABCD-EFGH") },
             singleLine = true,
             enabled = !busy,
@@ -101,18 +103,18 @@ fun LinkNodeDialog(
             ),
             modifier = Modifier.fillMaxWidth()
         )
-        SectionHeader("Options")
+        SectionHeader(stringResource(R.string.net_optional))
         FormTextField(
-            label = "Location (optional)",
+            label = stringResource(R.string.net_link_location_opt),
             value = location,
             onValue = { location = it },
             enabled = !busy
         )
         FormDropdown(
-            label = "Remote management",
+            label = stringResource(R.string.net_nd_remote_mgmt_label),
             value = mgmt,
             options = remoteMgmtOptions,
-            labelOf = { it.label() },
+            labelOf = { ctx.getString(it.labelRes()) },
             onSelect = { mgmt = it },
             enabled = !busy
         )
@@ -142,12 +144,13 @@ fun NodeEditDialog(
     var newName by remember { mutableStateOf(name) }
     var newLocation by remember { mutableStateOf(location) }
     var newMgmt by remember { mutableStateOf(remoteMgmt) }
+    val ctx = androidx.compose.ui.platform.LocalContext.current
     val changed = newName.trim() != name || newLocation.trim() != location || newMgmt != remoteMgmt
 
     ActionSheet(
-        title = "Edit node",
+        title = stringResource(R.string.net_edit_node),
         onDismiss = onDismiss,
-        confirmLabel = "Save",
+        confirmLabel = stringResource(R.string.net_save),
         confirmEnabled = changed && newName.isNotBlank(),
         onConfirm = {
             onSave(
@@ -157,15 +160,15 @@ fun NodeEditDialog(
             )
         }
     ) {
-        SectionHeader("Node")
-        FormTextField(label = "Name", value = newName, onValue = { newName = it })
-        FormTextField(label = "Location", value = newLocation, onValue = { newLocation = it })
-        SectionHeader("Remote management")
+        SectionHeader(stringResource(R.string.net_node))
+        FormTextField(label = stringResource(R.string.net_name), value = newName, onValue = { newName = it })
+        FormTextField(label = stringResource(R.string.net_location), value = newLocation, onValue = { newLocation = it })
+        SectionHeader(stringResource(R.string.net_nd_remote_mgmt_label))
         FormDropdown(
-            label = "Remote management",
+            label = stringResource(R.string.net_nd_remote_mgmt_label),
             value = newMgmt,
             options = remoteMgmtOptions,
-            labelOf = { it.label() },
+            labelOf = { ctx.getString(it.labelRes()) },
             onSelect = { newMgmt = it }
         )
         Text(
@@ -186,7 +189,7 @@ fun NodeUnlinkDialog(
     onConfirm: (keepChecks: Boolean) -> Unit,
     onDismiss: () -> Unit
 ) {
-    val phrase = nodeName.trim().ifEmpty { "unlink" }
+    val phrase = nodeName.trim().ifEmpty { stringResource(R.string.net_unlink_word) }
     var typed by remember { mutableStateOf("") }
     var keepChecks by remember { mutableStateOf(true) }
     val canConfirm = typed.trim() == phrase
@@ -194,23 +197,21 @@ fun NodeUnlinkDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         icon = { Icon(painter = painterResource(R.drawable.link_off_24px), contentDescription = null) },
-        title = { Text("Unlink node?") },
+        title = { Text(stringResource(R.string.net_unlink_title)) },
         text = {
             Column(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Text(
-                    "The access token of \"$nodeName\" is revoked. The node keeps running standalone but no longer syncs with ipv64.net. This cannot be undone."
-                )
+                Text(stringResource(R.string.net_unlink_text, nodeName))
                 FormSwitchRow(
-                    label = "Keep checks as online checks",
+                    label = stringResource(R.string.net_unlink_keep),
                     checked = keepChecks,
                     onChange = { keepChecks = it },
-                    supporting = if (keepChecks) "Checks with a public target continue as online checks."
-                    else "The checks of this node are not continued and will be deleted."
+                    supporting = if (keepChecks) stringResource(R.string.net_unlink_keep_on)
+                    else stringResource(R.string.net_unlink_keep_off)
                 )
-                Text("Type \"$phrase\" to confirm.", style = MaterialTheme.typography.bodySmall)
+                Text(stringResource(R.string.net_unlink_type, phrase), style = MaterialTheme.typography.bodySmall)
                 OutlinedTextField(
                     value = typed,
                     onValueChange = { typed = it },
@@ -223,28 +224,28 @@ fun NodeUnlinkDialog(
         },
         confirmButton = {
             TextButton(onClick = { onConfirm(keepChecks) }, enabled = canConfirm) {
-                Text("Unlink", color = if (canConfirm) colorResource(R.color.ipv64_red) else Color.Unspecified)
+                Text(stringResource(R.string.net_unlink), color = if (canConfirm) colorResource(R.color.ipv64_red) else Color.Unspecified)
             }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.net_cancel)) } }
     )
 }
 
 /** Auswahl hinter dem + der Node-Liste: per Code mit dem Account verknüpfen oder direkt (Adresse + API-Key) verbinden. */
 @Composable
 fun AddNodeDialog(canLink: Boolean, onLink: () -> Unit, onDirect: () -> Unit, onDismiss: () -> Unit) {
-    ActionSheet(title = "Add node", onDismiss = onDismiss) {
+    ActionSheet(title = stringResource(R.string.net_add_node), onDismiss = onDismiss) {
         ListRow(
-            title = "Link node",
-            subtitle = if (canLink) "Link it to your account with the code from \"ipv64 link\"" else "Not available on your plan",
+            title = stringResource(R.string.net_link_node),
+            subtitle = if (canLink) stringResource(R.string.net_add_link_sub) else stringResource(R.string.net_net_not_in_plan),
             icon = R.drawable.link_24px,
             enabled = canLink,
             showChevron = false,
             onClick = onLink
         )
         ListRow(
-            title = "Connect directly",
-            subtitle = "By IP or link and API key, without linking",
+            title = stringResource(R.string.net_loc_connect_directly),
+            subtitle = stringResource(R.string.net_add_direct_sub),
             icon = R.drawable.lan_24px,
             showChevron = false,
             onClick = onDirect

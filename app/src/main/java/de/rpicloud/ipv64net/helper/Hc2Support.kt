@@ -89,7 +89,7 @@ val Hc2Channel.displayName: String
     get() = name?.trim()?.takeIf { it.isNotEmpty() }
         ?: typeLabel?.trim()?.takeIf { it.isNotEmpty() }
         ?: type?.takeIf { it.isNotBlank() }
-        ?: "Channel #${id ?: "?"}"
+        ?: AppStrings.get(R.string.app_channel_number, id?.toString() ?: "?")
 
 // Kanal muss noch per Code bestätigt werden; ohne geladene Kanaltypen gilt die Fallback-Liste (Mail/SMS)
 fun Hc2Channel.isAwaitingVerification(types: List<Hc2ChannelType>?): Boolean {

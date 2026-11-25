@@ -1,5 +1,6 @@
 package de.rpicloud.ipv64net.main.views.network
 
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -69,27 +70,26 @@ fun CdnHeaderCard(cdn: CdnDomain) {
                 subtitle = server?.let { listOfNotNull(it.name, it.hostname).filter { s -> s.isNotBlank() }.joinToString(" · ") }
                     ?.takeIf { it.isNotEmpty() },
                 trailing = {
-                    if (cdn.active == true) StatusChip("Active", colorResource(R.color.ipv64_green))
-                    else StatusChip("Inactive", colorResource(R.color.ipv64_gray))
+                    if (cdn.active == true) StatusChip(stringResource(R.string.net_active), colorResource(R.color.ipv64_green))
+                    else StatusChip(stringResource(R.string.net_inactive), colorResource(R.color.ipv64_gray))
                 }
             )
             if (cdn.isBusy()) {
                 LinearProgressIndicator(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp))
                 val tasks = cdn.pending.map { it.label() }.distinct()
                 GroupText(
-                    (if (tasks.isEmpty()) "Applying changes" else tasks.joinToString(", ")) +
-                            ". This usually takes a few seconds."
+                    stringResource(R.string.net_cdn_applying_suffix, if (tasks.isEmpty()) stringResource(R.string.net_cdn_applying) else tasks.joinToString(", "))
                 )
             }
         }
         InfoGroup(
-            title = "Details",
+            title = stringResource(R.string.net_details),
             rows = listOf(
-                InfoItem("Server IPv4", server?.ipv4, copyable = true, monospace = true),
-                InfoItem("Server IPv6", server?.ipv6, copyable = true, monospace = true),
-                InfoItem("Records via CDN", if (cdn.dnsRecordsEnabled == true) "Yes" else "No"),
-                InfoItem("Traffic", cdn.trafficMb.trafficText()),
-                InfoItem("Added", cdn.createdAt?.formatGermanTime())
+                InfoItem(stringResource(R.string.net_cdn_server_ipv4), server?.ipv4, copyable = true, monospace = true),
+                InfoItem(stringResource(R.string.net_cdn_server_ipv6), server?.ipv6, copyable = true, monospace = true),
+                InfoItem(stringResource(R.string.net_cdn_records_via), if (cdn.dnsRecordsEnabled == true) stringResource(R.string.net_yes) else stringResource(R.string.net_no)),
+                InfoItem(stringResource(R.string.net_traffic), cdn.trafficMb.trafficText()),
+                InfoItem(stringResource(R.string.net_added), cdn.createdAt?.formatGermanTime())
             )
         )
     }
@@ -114,27 +114,27 @@ fun CdnProxyCard(
     val caching = proxy?.caching
     val acl = proxy?.accessList
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        ListGroup(title = "Reverse proxy") {
-            ListRow(title = "Status", trailing = { StatusChip(state.proxyLabel(), state.proxyColor()) })
+        ListGroup(title = stringResource(R.string.net_cdn_reverse_proxy)) {
+            ListRow(title = stringResource(R.string.net_status), trailing = { StatusChip(state.proxyLabel(), state.proxyColor()) })
             GroupDivider()
             InfoRows(
                 listOf(
-                    InfoItem("Frontend", proxy?.frontend.frontendLabel()),
-                    InfoItem("Origin server", proxy?.backend?.let { "${it.scheme.schemeLabel()} · port ${it.port ?: "–"}" }),
-                    InfoItem("WebSocket", if (proxy?.websocket == true) "On" else "Off"),
-                    InfoItem("Certificate", proxy?.certificate.certificateLabel()),
+                    InfoItem(stringResource(R.string.net_cdn_frontend), proxy?.frontend.frontendLabel()),
+                    InfoItem(stringResource(R.string.net_cdn_origin_server), proxy?.backend?.let { stringResource(R.string.net_cdn_origin_value, it.scheme.schemeLabel(), it.port?.toString() ?: "–") }),
+                    InfoItem(stringResource(R.string.net_websocket), if (proxy?.websocket == true) stringResource(R.string.net_on) else stringResource(R.string.net_off)),
+                    InfoItem(stringResource(R.string.net_certificate), proxy?.certificate.certificateLabel()),
                     InfoItem(
-                        "Cache",
-                        if (caching?.enabled == true) "On · ${caching.timeMinutes ?: "–"} min · ${caching.sizeMb ?: "–"} MB" else "Off"
+                        stringResource(R.string.net_cache),
+                        if (caching?.enabled == true) stringResource(R.string.net_cdn_cache_on, caching.timeMinutes?.toString() ?: "–", caching.sizeMb?.toString() ?: "–") else stringResource(R.string.net_off)
                     ),
-                    InfoItem("Access list", if (acl?.enabled == true) "On · ${acl.mode.accessModeLabel()}" else "Off")
+                    InfoItem(stringResource(R.string.net_access_list), if (acl?.enabled == true) stringResource(R.string.net_cdn_acl_on, acl.mode.accessModeLabel()) else stringResource(R.string.net_off))
                 )
             )
         }
         val canEnable = detail.dnsRecordsEnabled == true
         if (!proxyOn && state != CdnProxyState.DISABLING && !canEnable) {
             Text(
-                "Enable the CDN for at least one record before you switch the proxy on.",
+                stringResource(R.string.net_cdn_enable_first_proxy),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 4.dp)
@@ -142,16 +142,16 @@ fun CdnProxyCard(
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
             if (proxyOn) {
-                ActionTile(R.drawable.cloud_off_24px, "Switch off", onToggleProxy, Modifier.weight(1f), enabled = enabled && !lockTasks)
+                ActionTile(R.drawable.cloud_off_24px, stringResource(R.string.net_switch_off), onToggleProxy, Modifier.weight(1f), enabled = enabled && !lockTasks)
             } else {
                 ActionTile(
-                    R.drawable.cloud_24px, "Switch on", onToggleProxy, Modifier.weight(1f),
+                    R.drawable.cloud_24px, stringResource(R.string.net_switch_on), onToggleProxy, Modifier.weight(1f),
                     enabled = enabled && !lockTasks && canEnable && state != CdnProxyState.DISABLING
                 )
             }
-            ActionTile(R.drawable.tune_24px, "Settings", onSettings, Modifier.weight(1f), enabled = enabled)
+            ActionTile(R.drawable.tune_24px, stringResource(R.string.net_settings), onSettings, Modifier.weight(1f), enabled = enabled)
             if (proxyOn && proxy?.frontend != CdnFrontend.HTTP) {
-                ActionTile(R.drawable.autorenew_24px, "Renew certificate", onRenewCertificate, Modifier.weight(1f), enabled = enabled && !lockTasks)
+                ActionTile(R.drawable.autorenew_24px, stringResource(R.string.net_cdn_renew_cert), onRenewCertificate, Modifier.weight(1f), enabled = enabled && !lockTasks)
             }
         }
     }
@@ -174,17 +174,17 @@ fun CdnPortmapperCard(
     val isOn = state == CdnPortmapperState.ON
     val canEnable = detail.dnsRecordsEnabled == true
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        ListGroup(title = "Port mapper") {
+        ListGroup(title = stringResource(R.string.net_cdn_port_mapper)) {
             ListRow(
-                title = "Status",
-                subtitle = "Forwards public ports of the CDN server (TCP/UDP) to ports on your server.",
+                title = stringResource(R.string.net_status),
+                subtitle = stringResource(R.string.net_cdn_pm_desc),
                 subtitleMaxLines = 3,
                 trailing = { StatusChip(state.portmapperLabel(), state.portmapperColor()) }
             )
         }
         if (!isOn && !canEnable) {
             Text(
-                "Enable the CDN for at least one record before you switch the port mapper on.",
+                stringResource(R.string.net_cdn_enable_first_pm),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 4.dp)
@@ -192,15 +192,15 @@ fun CdnPortmapperCard(
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
             if (isOn) {
-                ActionTile(R.drawable.cloud_off_24px, "Switch off", onTogglePortmapper, Modifier.weight(1f), enabled = enabled && !lockTasks)
+                ActionTile(R.drawable.cloud_off_24px, stringResource(R.string.net_switch_off), onTogglePortmapper, Modifier.weight(1f), enabled = enabled && !lockTasks)
             } else {
                 ActionTile(
-                    R.drawable.alt_route_24px, "Switch on", onTogglePortmapper, Modifier.weight(1f),
+                    R.drawable.alt_route_24px, stringResource(R.string.net_switch_on), onTogglePortmapper, Modifier.weight(1f),
                     enabled = enabled && !lockTasks && canEnable && state != CdnPortmapperState.DISABLING &&
                             state != CdnPortmapperState.SUSPENDED_TRAFFIC_LIMIT
                 )
             }
-            ActionTile(R.drawable.add_24px, "Mapping", onAddMapping, Modifier.weight(1f), enabled = enabled)
+            ActionTile(R.drawable.add_24px, stringResource(R.string.net_cdn_mapping), onAddMapping, Modifier.weight(1f), enabled = enabled)
         }
     }
 }
@@ -208,15 +208,15 @@ fun CdnPortmapperCard(
 @Composable
 private fun MappingRow(mapping: CdnMapping, enabled: Boolean, onDelete: () -> Unit) {
     ListRow(
-        title = mapping.name?.takeIf { it.isNotBlank() } ?: "Port mapping",
+        title = mapping.name?.takeIf { it.isNotBlank() } ?: stringResource(R.string.net_cdn_port_mapping),
         subtitle = listOfNotNull(
-            "Public port ${mapping.listenPort ?: "–"} → port ${mapping.targetPort ?: "–"} (${mapping.transport.transportLabel()})",
+            stringResource(R.string.net_cdn_map_line, mapping.listenPort?.toString() ?: "–", mapping.targetPort?.toString() ?: "–", mapping.transport.transportLabel()),
             mapping.fqdn?.takeIf { it.isNotBlank() }
         ).joinToString("\n"),
         showChevron = false,
         trailing = {
             IconButton(onClick = onDelete, enabled = enabled) {
-                Icon(painter = painterResource(R.drawable.delete_24px), contentDescription = "Delete port mapping")
+                Icon(painter = painterResource(R.drawable.delete_24px), contentDescription = stringResource(R.string.net_cdn_del_mapping_cd))
             }
         }
     )
@@ -240,7 +240,7 @@ private fun SectionToggleHeader(
             trailing = {
                 if (expanded) {
                     IconButton(onClick = onRefresh, enabled = enabled) {
-                        Icon(painter = painterResource(R.drawable.refresh_24px), contentDescription = "Refresh $title")
+                        Icon(painter = painterResource(R.drawable.refresh_24px), contentDescription = stringResource(R.string.net_refresh_x, title))
                     }
                 }
             }
@@ -258,17 +258,17 @@ fun LazyListScope.cdnRecordsSection(
     onDisable: (Record) -> Unit
 ) {
     item(key = "records_header") {
-        SectionToggleHeader("DNS records", expanded, onToggle, enabled, onRefresh)
+        SectionToggleHeader(stringResource(R.string.net_cdn_dns_records), expanded, onToggle, enabled, onRefresh)
     }
     if (!expanded) return
     if (records == null) {
         item(key = "records_loading") {
-            Text("Loading records…", style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(8.dp))
+            Text(stringResource(R.string.net_cdn_records_loading), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(8.dp))
         }
         return
     }
     if (records.isEmpty()) {
-        item(key = "records_empty") { EmptyState("No A or AAAA records on this domain.") }
+        item(key = "records_empty") { EmptyState(stringResource(R.string.net_cdn_no_a_records)) }
         return
     }
     item(key = "records_list") {
@@ -298,10 +298,10 @@ private fun CdnRecordRow(record: Record, enabled: Boolean, onEnable: (Record) ->
                 .padding(start = 16.dp, end = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            if (record.pendingDns == true) StatusChip("DNS updating", colorResource(R.color.ipv64_orange))
+            if (record.pendingDns == true) StatusChip(stringResource(R.string.net_cdn_dns_updating), colorResource(R.color.ipv64_orange))
             Spacer(Modifier.weight(1f))
-            if (canEnable) TextButton(onClick = { onEnable(record) }, enabled = enabled) { Text("Enable") }
-            if (canDisable) TextButton(onClick = { onDisable(record) }, enabled = enabled) { Text("Disable") }
+            if (canEnable) TextButton(onClick = { onEnable(record) }, enabled = enabled) { Text(stringResource(R.string.net_enable)) }
+            if (canDisable) TextButton(onClick = { onDisable(record) }, enabled = enabled) { Text(stringResource(R.string.net_disable)) }
         }
     }
 }
@@ -317,7 +317,7 @@ fun LazyListScope.cdnAccessListSection(
     onRemove: (AccessListEntry) -> Unit
 ) {
     item(key = "acl_header") {
-        SectionToggleHeader("Access list", expanded, onToggle, enabled, onRefresh)
+        SectionToggleHeader(stringResource(R.string.net_access_list), expanded, onToggle, enabled, onRefresh)
     }
     if (!expanded) return
     item(key = "acl_info") {
@@ -330,18 +330,18 @@ fun LazyListScope.cdnAccessListSection(
             )
             FilledTonalButton(onClick = onAdd, enabled = enabled && entries != null) {
                 Icon(painter = painterResource(R.drawable.add_24px), contentDescription = null)
-                Text("Add", modifier = Modifier.padding(start = 4.dp))
+                Text(stringResource(R.string.net_add), modifier = Modifier.padding(start = 4.dp))
             }
         }
     }
     if (entries == null) {
         item(key = "acl_loading") {
-            Text("Loading access list…", style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(8.dp))
+            Text(stringResource(R.string.net_cdn_acl_loading), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(8.dp))
         }
         return
     }
     if (entries.isEmpty()) {
-        item(key = "acl_empty") { EmptyState("The access list is empty.") }
+        item(key = "acl_empty") { EmptyState(stringResource(R.string.net_cdn_acl_empty)) }
         return
     }
     item(key = "acl_list") {
@@ -354,7 +354,7 @@ fun LazyListScope.cdnAccessListSection(
                     showChevron = false,
                     trailing = {
                         IconButton(onClick = { onRemove(entry) }, enabled = enabled) {
-                            Icon(painter = painterResource(R.drawable.close_24px), contentDescription = "Remove entry")
+                            Icon(painter = painterResource(R.drawable.close_24px), contentDescription = stringResource(R.string.net_cdn_remove_entry))
                         }
                     }
                 )
@@ -376,9 +376,9 @@ fun CdnEnableRecordDialog(
 ) {
     var mode by remember { mutableStateOf(CdnRecordMode.FULL) }
     ActionSheet(
-        title = "Route through CDN",
+        title = stringResource(R.string.net_cdn_route),
         onDismiss = onDismiss,
-        confirmLabel = "Enable",
+        confirmLabel = stringResource(R.string.net_enable),
         onConfirm = { onConfirm(mode) }
     ) {
         Text(record.cdnTitle(), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
@@ -401,7 +401,7 @@ fun CdnEnableRecordDialog(
             }
         }
         Text(
-            "The DNS entry changes immediately. Visitors reach the CDN as soon as DNS caches expire.",
+            stringResource(R.string.net_cdn_route_hint),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -412,22 +412,22 @@ fun CdnEnableRecordDialog(
 @Composable
 fun CdnAddAddressDialog(onConfirm: (String) -> Unit, onDismiss: () -> Unit) {
     var address by remember { mutableStateOf("") }
-    var error by remember { mutableStateOf<String?>(null) }
+    var error by remember { mutableStateOf<Int?>(null) }
     ActionSheet(
-        title = "Add to access list",
+        title = stringResource(R.string.net_cdn_add_acl),
         onDismiss = onDismiss,
-        confirmLabel = "Add",
+        confirmLabel = stringResource(R.string.net_add),
         onConfirm = {
             val problem = addressError(address)
             if (problem != null) error = problem else onConfirm(address.trim())
         }
     ) {
         FormTextField(
-            label = "IP address or network",
+            label = stringResource(R.string.net_cdn_ip_or_net),
             value = address,
             onValue = { address = it; error = null },
             placeholder = "203.0.113.0/24",
-            supporting = error ?: "IPv4 or IPv6, optionally with prefix length (CIDR)."
+            supporting = error?.let { stringResource(it) } ?: stringResource(R.string.net_cdn_ip_hint)
         )
     }
 }

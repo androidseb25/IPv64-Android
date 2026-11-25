@@ -1,6 +1,7 @@
 package de.rpicloud.ipv64net.main.views
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.consumeWindowInsets
@@ -78,7 +79,7 @@ fun MyIpView(navController: NavHostController, mainPadding: PaddingValues) {
                     IconButton(onClick = { navController.popBackStack() }) {
                         Icon(
                             painter = painterResource(id = R.drawable.arrow_back_24px),
-                            contentDescription = "Close"
+                            contentDescription = stringResource(R.string.dom_close)
                         )
                     }
                 }
@@ -119,7 +120,7 @@ fun MyIpView(navController: NavHostController, mainPadding: PaddingValues) {
 
     if (showLoadingDialog) {
         SpinnerDialog(
-            spinnerText = "Loading..."
+            spinnerText = stringResource(R.string.dom_loading)
         )
     }
 }

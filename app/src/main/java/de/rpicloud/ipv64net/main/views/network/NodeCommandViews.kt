@@ -1,5 +1,7 @@
 package de.rpicloud.ipv64net.main.views.network
 
+import androidx.annotation.StringRes
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -64,27 +66,33 @@ data class NodeCommand(
     val targetLabel: String? = null
 )
 
-fun Hc2NodeCommandName.label(): String = when (this) {
-    Hc2NodeCommandName.RUN_CHECK -> "Run check"
-    Hc2NodeCommandName.REPAIR -> "Repair"
-    Hc2NodeCommandName.PAUSE -> "Pause check"
-    Hc2NodeCommandName.RESUME -> "Resume check"
-    Hc2NodeCommandName.RESOLVE_CONFLICT -> "Resolve conflict"
+@StringRes
+fun Hc2NodeCommandName.labelRes(): Int = when (this) {
+    Hc2NodeCommandName.RUN_CHECK -> R.string.net_cmd_run_check
+    Hc2NodeCommandName.REPAIR -> R.string.net_cmd_repair
+    Hc2NodeCommandName.PAUSE -> R.string.net_cmd_pause
+    Hc2NodeCommandName.RESUME -> R.string.net_cmd_resume
+    Hc2NodeCommandName.RESOLVE_CONFLICT -> R.string.net_cmd_resolve
 }
 
-// Name aus der API (z. B. "run_check") lesbar machen; Unbekanntes bleibt unverändert
-fun String?.commandLabel(): String =
-    Hc2NodeCommandName.entries.firstOrNull { it.value == this }?.label() ?: (this ?: "Command")
+@Composable
+fun Hc2NodeCommandName.label(): String = stringResource(labelRes())
 
+// Name aus der API (z. B. "run_check") lesbar machen; Unbekanntes bleibt unverändert
+@Composable
+fun String?.commandLabel(): String =
+    Hc2NodeCommandName.entries.firstOrNull { it.value == this }?.label() ?: (this ?: stringResource(R.string.net_cmd_generic))
+
+@Composable
 fun NodeCommand.confirmText(nodeName: String): String {
     val target = targetLabel?.let { "\"$it\"" }
     return when (name) {
-        Hc2NodeCommandName.RUN_CHECK -> "$nodeName is asked to run the check $target now."
-        Hc2NodeCommandName.PAUSE -> "$nodeName is asked to pause the check $target. It stays paused until you resume it."
-        Hc2NodeCommandName.RESUME -> "$nodeName is asked to resume the check $target."
-        Hc2NodeCommandName.REPAIR -> "$nodeName is asked to run its repair routine."
+        Hc2NodeCommandName.RUN_CHECK -> stringResource(R.string.net_cmd_confirm_run, nodeName, target.toString())
+        Hc2NodeCommandName.PAUSE -> stringResource(R.string.net_cmd_confirm_pause, nodeName, target.toString())
+        Hc2NodeCommandName.RESUME -> stringResource(R.string.net_cmd_confirm_resume, nodeName, target.toString())
+        Hc2NodeCommandName.REPAIR -> stringResource(R.string.net_cmd_confirm_repair, nodeName)
         Hc2NodeCommandName.RESOLVE_CONFLICT ->
-            "Conflict #${args?.id} is resolved by keeping the ${args?.keep} version. The other version is discarded."
+            stringResource(R.string.net_cmd_confirm_resolve, args?.id.toString(), args?.keep.toString())
     }
 }
 
@@ -94,12 +102,13 @@ fun JsonElement?.outputText(): String? {
     return text.trim().takeIf { it.isNotEmpty() }?.take(400)
 }
 
+@Composable
 private fun JsonObject?.argsText(checks: List<Hc2Check>): String? {
     if (this == null) return null
     val parts = mutableListOf<String>()
-    (this["token"] as? JsonPrimitive)?.content?.let { parts += checks.labelForToken(it) }
-    (this["id"] as? JsonPrimitive)?.content?.let { parts += "Conflict #$it" }
-    (this["keep"] as? JsonPrimitive)?.content?.let { parts += "keep $it" }
+    (this["token"] as? JsonPrimitive)?.content?.let { parts += checks.labelForToken(it, androidx.compose.ui.platform.LocalContext.current) }
+    (this["id"] as? JsonPrimitive)?.content?.let { parts += stringResource(R.string.net_cmd_arg_conflict, it) }
+    (this["keep"] as? JsonPrimitive)?.content?.let { parts += stringResource(R.string.net_cmd_arg_keep, it) }
     return parts.joinToString(" · ").takeIf { it.isNotEmpty() }
 }
 
@@ -122,7 +131,7 @@ fun CheckCommandMenu(check: Hc2Check, enabled: Boolean, onPick: (NodeCommand) ->
         IconButton(enabled = enabled, onClick = { open = true }) {
             Icon(
                 painter = painterResource(R.drawable.more_vert_24px),
-                contentDescription = "Commands for ${check.name.orEmpty().ifBlank { "check" }}"
+                contentDescription = stringResource(R.string.net_cmd_menu_cd, check.name.orEmpty().ifBlank { stringResource(R.string.net_cmd_check_fallback) })
             )
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
@@ -147,24 +156,26 @@ fun ResolveConflictDialog(
     var number by remember { mutableStateOf("") }
     var keep by remember { mutableStateOf(Hc2ConflictKeep.SERVER) }
     val id = number.toLongOrNull()
+    val serverLabel = stringResource(R.string.net_cmd_keep_server)
+    val localLabel = stringResource(R.string.net_cmd_keep_local)
 
     ActionSheet(
-        title = "Resolve conflict",
+        title = stringResource(R.string.net_cmd_resolve),
         onDismiss = onDismiss,
-        confirmLabel = "Continue",
+        confirmLabel = stringResource(R.string.net_continue),
         confirmEnabled = id != null,
         onConfirm = { id?.let { onConfirm(it, keep) } }
     ) {
         Text(
-            "Enter the conflict number shown on the node and choose which version to keep.",
+            stringResource(R.string.net_cmd_resolve_intro),
             style = MaterialTheme.typography.bodyMedium
         )
-        FormNumberField(label = "Conflict number", value = number, onValue = { number = it })
+        FormNumberField(label = stringResource(R.string.net_cmd_conflict_number), value = number, onValue = { number = it })
         FormDropdown(
-            label = "Keep",
+            label = stringResource(R.string.net_cmd_keep),
             value = keep,
             options = Hc2ConflictKeep.entries,
-            labelOf = { if (it == Hc2ConflictKeep.SERVER) "Server version (ipv64.net)" else "Local version (node)" },
+            labelOf = { if (it == Hc2ConflictKeep.SERVER) serverLabel else localLabel },
             onSelect = { keep = it }
         )
     }
@@ -185,7 +196,7 @@ fun LazyListScope.nodeCommandHistory(
 ) {
     item(key = "history") {
         ExpandableListGroup(
-            title = "Command history",
+            title = stringResource(R.string.net_cmd_history),
             expanded = open,
             onToggle = onToggle,
             trailing = {
@@ -193,12 +204,12 @@ fun LazyListScope.nodeCommandHistory(
                     CircularProgressIndicator(modifier = Modifier.padding(end = 8.dp).size(24.dp), strokeWidth = 2.dp)
                 } else if (open) {
                     IconButton(onClick = onRefresh) {
-                        Icon(painter = painterResource(R.drawable.refresh_24px), contentDescription = "Reload commands")
+                        Icon(painter = painterResource(R.drawable.refresh_24px), contentDescription = stringResource(R.string.net_cmd_reload))
                     }
                 }
             }
         ) {
-            if (loaded && commands.isEmpty()) GroupText("No commands sent yet.")
+            if (loaded && commands.isEmpty()) GroupText(stringResource(R.string.net_cmd_none))
             commands.forEachIndexed { index, command ->
                 if (index > 0) GroupDivider()
                 NodeCommandRow(command, checks)
@@ -210,8 +221,8 @@ fun LazyListScope.nodeCommandHistory(
 @Composable
 private fun NodeCommandRow(command: Hc2Command, checks: List<Hc2Check>) {
     val times = listOfNotNull(
-        command.createdAt?.let { "sent ${it.formatRelative()}" },
-        command.doneAt?.let { "finished ${it.formatGermanTime()}" }
+        command.createdAt?.let { stringResource(R.string.net_cmd_sent, it.formatRelative()) },
+        command.doneAt?.let { stringResource(R.string.net_cmd_finished, it.formatGermanTime()) }
     ).joinToString(" · ")
     ListRow(
         title = command.name.commandLabel(),
@@ -219,10 +230,10 @@ private fun NodeCommandRow(command: Hc2Command, checks: List<Hc2Check>) {
             .takeIf { it.isNotEmpty() },
         trailing = {
             when {
-                command.doneAt == null -> StatusChip("Pending", colorResource(R.color.ipv64_orange))
-                command.ok == true -> StatusChip("OK", colorResource(R.color.ipv64_green))
-                command.ok == false -> StatusChip("Failed", colorResource(R.color.ipv64_red))
-                else -> StatusChip("Done", colorResource(R.color.ipv64_gray))
+                command.doneAt == null -> StatusChip(stringResource(R.string.net_cmd_pending), colorResource(R.color.ipv64_orange))
+                command.ok == true -> StatusChip(stringResource(R.string.net_ok_chip), colorResource(R.color.ipv64_green))
+                command.ok == false -> StatusChip(stringResource(R.string.net_cmd_failed), colorResource(R.color.ipv64_red))
+                else -> StatusChip(stringResource(R.string.net_cmd_done), colorResource(R.color.ipv64_gray))
             }
         }
     )

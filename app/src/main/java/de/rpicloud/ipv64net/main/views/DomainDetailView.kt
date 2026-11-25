@@ -1,6 +1,7 @@
 package de.rpicloud.ipv64net.main.views
 
 import android.annotation.SuppressLint
+import androidx.compose.ui.res.stringResource
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -136,7 +137,7 @@ fun DomainDetailView(navController: NavHostController, mainPadding: PaddingValue
         val silent = pull || DomainCache.get(domain) != null
         domainJob = req.launch(
             scope,
-            spinner = if (silent) null else "Loading...",
+            spinner = if (silent) null else ctx.getString(R.string.dom_loading),
             retry = { getDomain() },
             onFinally = { refreshing = false }
         ) {
@@ -170,13 +171,13 @@ fun DomainDetailView(navController: NavHostController, mainPadding: PaddingValue
         if (domain.isEmpty()) return
         req.launch(
             scope,
-            spinner = "Deleting...",
+            spinner = ctx.getString(R.string.dom_deleting),
             onError = { e ->
                 // 409: Domain wird von einer aktiven DNS-Failover-Policy verwendet
                 if (e is IPv64ApiException && e.isConflict) {
                     req.message(
-                        "Domain cannot be deleted",
-                        e.detail ?: "DNS failover is active for this domain. Remove or pause the failover policy first.",
+                        ctx.getString(R.string.dom_cannot_delete_title),
+                        e.detail ?: ctx.getString(R.string.dom_cannot_delete_failover),
                         R.drawable.warning_24px
                     )
                     true
@@ -194,7 +195,7 @@ fun DomainDetailView(navController: NavHostController, mainPadding: PaddingValue
 
     fun deleteRecord(record: Record) {
         val id = record.id ?: return
-        req.launch(scope, spinner = "Deleting...") {
+        req.launch(scope, spinner = ctx.getString(R.string.dom_deleting)) {
             ipv64Request { IPv64Client.get(ctx).records.delete(id.toString()) }
             // Record lokal entfernen statt neu zu laden
             val updated = selectedDomain.copy(records = selectedDomain.records.filter { it.id != id })
@@ -204,7 +205,7 @@ fun DomainDetailView(navController: NavHostController, mainPadding: PaddingValue
     }
 
     fun rotateToken() {
-        req.launch(scope, spinner = "Rotating token...") {
+        req.launch(scope, spinner = ctx.getString(R.string.dom_rotating)) {
             val result = ipv64Retrying { IPv64Client.get(ctx).domains.rotateToken(domain) }
             DomainListCache.invalidate()
             val token = result.updateToken
@@ -212,7 +213,7 @@ fun DomainDetailView(navController: NavHostController, mainPadding: PaddingValue
                 // Antwort ohne Token: Domain neu laden, die URL steht dann im Abschnitt "General"
                 DomainCache.invalidate(domain)
                 getDomain()
-                req.message("Token rotated", "The update token was rotated. Copy the new update URL from the domain details.")
+                req.message(ctx.getString(R.string.dom_token_rotated), ctx.getString(R.string.dom_token_rotated_copy))
             } else {
                 val updated = selectedDomain.copy(updateToken = token)
                 selectedDomain = updated
@@ -223,7 +224,7 @@ fun DomainDetailView(navController: NavHostController, mainPadding: PaddingValue
     }
 
     fun resetDomain() {
-        req.launch(scope, spinner = "Resetting...") {
+        req.launch(scope, spinner = ctx.getString(R.string.dom_resetting)) {
             val result = ipv64Retrying { IPv64Client.get(ctx).domains.reset(domain) }
             DomainCache.put(domain, result)
             DomainListCache.invalidate()
@@ -235,7 +236,7 @@ fun DomainDetailView(navController: NavHostController, mainPadding: PaddingValue
         // Nur die abweichende(n) Familie(n) senden
         val sendV4 = selectedDomain.mismatchV4(myV4)
         val sendV6 = selectedDomain.mismatchV6(myV6)
-        req.launch(scope, spinner = "Loading...", context = IPv64Context.Update) {
+        req.launch(scope, spinner = ctx.getString(R.string.dom_loading), context = IPv64Context.Update) {
             val result = ipv64Request {
                 IPv64Client.get(ctx).dynDns.update(
                     domain,
@@ -249,7 +250,7 @@ fun DomainDetailView(navController: NavHostController, mainPadding: PaddingValue
                 navController.popBackStack()
             } else {
                 req.message(
-                    "Update error",
+                    ctx.getString(R.string.dom_update_error),
                     failed.joinToString("\n") { "${it.type ?: ""} ${it.ip ?: ""}: ${it.result.label}" },
                     R.drawable.error_24px
                 )
@@ -283,7 +284,7 @@ fun DomainDetailView(navController: NavHostController, mainPadding: PaddingValue
                 FloatingActionButton(onClick = { showNewRecord = true }) {
                     Icon(
                         painter = painterResource(id = R.drawable.add_24px),
-                        contentDescription = "New DNS record"
+                        contentDescription = stringResource(R.string.dom_new_dns_record)
                     )
                 }
             }
@@ -310,7 +311,7 @@ fun DomainDetailView(navController: NavHostController, mainPadding: PaddingValue
                     ) {
                         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             Text(
-                                "Your A or AAAA record doesn't match your current IP! This could be due to an active cellular connection or the IP address being assigned a server address.",
+                                stringResource(R.string.dom_ip_mismatch_notice),
                                 style = MaterialTheme.typography.bodyMedium
                             )
                             FilledTonalButton(
@@ -319,9 +320,9 @@ fun DomainDetailView(navController: NavHostController, mainPadding: PaddingValue
                             ) {
                                 Text(
                                     when {
-                                        mismatchV4 && mismatchV6 -> "Set A and AAAA records to current IP?"
-                                        mismatchV4 -> "Set A-Record to current IP?"
-                                        else -> "Set AAAA-Record to current IP?"
+                                        mismatchV4 && mismatchV6 -> stringResource(R.string.dom_set_a_aaaa)
+                                        mismatchV4 -> stringResource(R.string.dom_set_a)
+                                        else -> stringResource(R.string.dom_set_aaaa)
                                     }
                                 )
                             }
@@ -335,19 +336,19 @@ fun DomainDetailView(navController: NavHostController, mainPadding: PaddingValue
                     ListRow(
                         title = domain,
                         subtitle = selectedDomain.kind.label,
-                        trailing = { StatusChip(if (selectedDomain.active == false) "Inactive" else statusText, if (selectedDomain.active == false) colorResource(R.color.ipv64_gray) else statusColor) }
+                        trailing = { StatusChip(if (selectedDomain.active == false) stringResource(R.string.dom_inactive) else statusText, if (selectedDomain.active == false) colorResource(R.color.ipv64_gray) else statusColor) }
                     )
                     GroupDivider()
-                    InfoRow("Wildcard", selectedDomain.IsWildcard, GroupRowPadding)
+                    InfoRow(stringResource(R.string.dom_wildcard), selectedDomain.IsWildcard, GroupRowPadding)
                     GroupDivider()
-                    InfoRow("Updates", "${selectedDomain.updateCount ?: 0}", GroupRowPadding)
+                    InfoRow(stringResource(R.string.dom_updates), "${selectedDomain.updateCount ?: 0}", GroupRowPadding)
                     GroupDivider()
-                    InfoRow("Ignored on DynDNS updates", selectedDomain.ignore.label, GroupRowPadding)
+                    InfoRow(stringResource(R.string.dom_ignored_on_updates), selectedDomain.ignore.label, GroupRowPadding)
                     GroupDivider()
-                    InfoRow("Fixed IPv6 prefix", selectedDomain.ipv6Prefix?.takeIf { it.isNotBlank() } ?: "Off", GroupRowPadding, monospace = true)
+                    InfoRow(stringResource(R.string.dom_fixed_ipv6_prefix), selectedDomain.ipv6Prefix?.takeIf { it.isNotBlank() } ?: stringResource(R.string.dom_off), GroupRowPadding, monospace = true)
                     selectedDomain.createdAt?.let {
                         GroupDivider()
-                        InfoRow("Created", it.formatGermanTime(), GroupRowPadding)
+                        InfoRow(stringResource(R.string.dom_created), it.formatGermanTime(), GroupRowPadding)
                     }
                 }
             }
@@ -355,7 +356,7 @@ fun DomainDetailView(navController: NavHostController, mainPadding: PaddingValue
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     ActionTile(
                         icon = R.drawable.content_copy_24px,
-                        label = "Copy update URL",
+                        label = stringResource(R.string.dom_copy_update_url),
                         enabled = !selectedDomain.updateToken.isNullOrEmpty(),
                         modifier = Modifier.weight(1f),
                         onClick = {
@@ -364,20 +365,20 @@ fun DomainDetailView(navController: NavHostController, mainPadding: PaddingValue
                             copyText(ctx, "Domain Update URL", domainUpdateUrl(token), sensitive = true)
                         }
                     )
-                    ActionTile(R.drawable.autorenew_24px, "DynDNS update", { onAction(DomainAction.DYNDNS) }, Modifier.weight(1f), enabled = loadedDomain)
-                    ActionTile(R.drawable.tune_24px, "Settings", { onAction(DomainAction.SETTINGS) }, Modifier.weight(1f), enabled = loadedDomain)
+                    ActionTile(R.drawable.autorenew_24px, stringResource(R.string.dom_dyndns_update), { onAction(DomainAction.DYNDNS) }, Modifier.weight(1f), enabled = loadedDomain)
+                    ActionTile(R.drawable.tune_24px, stringResource(R.string.dom_settings), { onAction(DomainAction.SETTINGS) }, Modifier.weight(1f), enabled = loadedDomain)
                 }
             }
             if (loadedDomain) {
                 if (selectedDomain.records.isEmpty()) {
-                    item(key = "records_empty") { EmptyState("No DNS records.") }
+                    item(key = "records_empty") { EmptyState(stringResource(R.string.dom_no_dns_records)) }
                 }
                 val sorted = selectedDomain.records.sortedWith(
                     compareBy<Record> { it.type?.ordinal ?: Int.MAX_VALUE }.thenBy { it.prefixLabel }
                 )
                 sorted.groupBy { it.type?.value ?: "?" }.forEach { (type, records) ->
                     item(key = "records_$type") {
-                        ListGroup("$type records (${records.size})") {
+                        ListGroup(stringResource(R.string.dom_records_group, type, records.size)) {
                             records.forEachIndexed { i, record ->
                                 if (i > 0) GroupDivider()
                                 key(record.id ?: record.token ?: record.hashCode()) {
@@ -433,19 +434,18 @@ fun DomainDetailView(navController: NavHostController, mainPadding: PaddingValue
 
     when (confirmAction) {
         DomainAction.ROTATE_TOKEN -> ConfirmDialog(
-            title = "Rotate update token?",
-            text = "A new update token is created and the old one stops working immediately. " +
-                    "Routers and scripts using the old update URL stop updating until you enter the new URL.",
-            confirmLabel = "Rotate",
+            title = stringResource(R.string.dom_rotate_q),
+            text = stringResource(R.string.dom_rotate_confirm_text),
+            confirmLabel = stringResource(R.string.dom_rotate),
             destructive = true,
             onConfirm = { confirmAction = null; rotateToken() },
             onDismiss = { confirmAction = null }
         )
 
         DomainAction.RESET -> ConfirmDialog(
-            title = "Reset domain?",
-            text = "All active DNS records of $domain are deleted and the zone is set up anew. This cannot be undone.",
-            confirmLabel = "Reset",
+            title = stringResource(R.string.dom_reset_q),
+            text = stringResource(R.string.dom_reset_confirm_text, domain),
+            confirmLabel = stringResource(R.string.dom_reset),
             destructive = true,
             requireTyping = domain,
             onConfirm = { confirmAction = null; resetDomain() },
@@ -453,9 +453,9 @@ fun DomainDetailView(navController: NavHostController, mainPadding: PaddingValue
         )
 
         DomainAction.DELETE -> ConfirmDialog(
-            title = "Delete domain?",
-            text = "Do you really want to delete $domain with all its DNS records?",
-            confirmLabel = "Delete",
+            title = stringResource(R.string.dom_delete_q),
+            text = stringResource(R.string.dom_delete_confirm_text, domain),
+            confirmLabel = stringResource(R.string.dom_delete),
             destructive = true,
             requireTyping = domain,
             onConfirm = { confirmAction = null; deleteDomain() },
@@ -467,10 +467,9 @@ fun DomainDetailView(navController: NavHostController, mainPadding: PaddingValue
 
     recordToDelete?.let { record ->
         ConfirmDialog(
-            title = "Delete DNS record?",
-            text = "Do you really want to delete the ${record.type?.value ?: ""} record \"${record.prefixLabel}\" " +
-                    "(${record.content ?: "–"})?",
-            confirmLabel = "Delete",
+            title = stringResource(R.string.dom_delete_record_q),
+            text = stringResource(R.string.dom_delete_record_text, record.type?.value ?: "", record.prefixLabel, record.content ?: "–"),
+            confirmLabel = stringResource(R.string.dom_delete),
             destructive = true,
             onConfirm = { recordToDelete = null; deleteRecord(record) },
             onDismiss = { recordToDelete = null }

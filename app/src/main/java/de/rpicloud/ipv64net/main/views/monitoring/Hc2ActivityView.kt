@@ -1,5 +1,7 @@
 package de.rpicloud.ipv64net.main.views.monitoring
 
+import de.rpicloud.ipv64net.R
+import androidx.compose.ui.res.stringResource
 import de.rpicloud.ipv64net.main.views.common.spacedItem
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.Arrangement
@@ -82,7 +84,7 @@ fun Hc2ActivityView(navController: NavHostController, mainPadding: PaddingValues
         if (pull) refreshing = true
         incidentsJob = req.launch(
             scope,
-            spinner = if (pull) null else "Loading...",
+            spinner = if (pull) null else ctx.getString(R.string.mon_loading),
             retry = { loadIncidents(true) },
             onFinally = { refreshing = false }
         ) {
@@ -103,7 +105,7 @@ fun Hc2ActivityView(navController: NavHostController, mainPadding: PaddingValues
         val before = if (more) nextBefore else null
         eventsJob = req.launch(
             scope,
-            spinner = if (pull) null else "Loading...",
+            spinner = if (pull) null else ctx.getString(R.string.mon_loading),
             retry = { loadEvents(more) },
             onFinally = { refreshing = false }
         ) {
@@ -121,7 +123,7 @@ fun Hc2ActivityView(navController: NavHostController, mainPadding: PaddingValues
 
     fun nameOf(token: String?, fallback: String? = null): String =
         token?.let { names[it]?.takeIf { n -> n.isNotBlank() } } ?: fallback?.takeIf { it.isNotBlank() }
-            ?: token?.let { unknownCheckLabel(it) } ?: "Unknown check"
+            ?: token?.let { unknownCheckLabel(ctx, it) } ?: ctx.getString(R.string.mon_ha_unknown)
 
     fun openCheck(token: String?) {
         if (token == null) return
@@ -130,11 +132,13 @@ fun Hc2ActivityView(navController: NavHostController, mainPadding: PaddingValues
         navController.navigateWithArgs(Tab.healthcheck_details, Hc2NavKeys.SELECTED_HC2_TOKEN to token)
     }
 
+    val incidentsTitle = stringResource(R.string.mon_ha_incidents)
+    val eventsTitle = stringResource(R.string.mon_ha_events)
     ScreenScaffold(Tabs.getLabel(Tab.hc2_activity), navController, mainPadding) {
         Column(Modifier.fillMaxSize()) {
             PrimaryTabRow(selectedTabIndex = tab) {
-                TabItem(selected = tab == 0, onClick = { tab = 0 }, text = { Text("Incidents") })
-                TabItem(selected = tab == 1, onClick = { tab = 1 }, text = { Text("Events") })
+                TabItem(selected = tab == 0, onClick = { tab = 0 }, text = { Text(stringResource(R.string.mon_ha_incidents)) })
+                TabItem(selected = tab == 1, onClick = { tab = 1 }, text = { Text(stringResource(R.string.mon_ha_events)) })
             }
             if (tab == 0) {
                 RefreshableList(refreshing, { loadIncidents(force = true, pull = true) }, verticalArrangement = Arrangement.spacedBy(0.dp)) {
@@ -145,13 +149,13 @@ fun Hc2ActivityView(navController: NavHostController, mainPadding: PaddingValues
                                 openOnly = !openOnly
                                 loadIncidents()
                             },
-                            label = { Text("Open only") }
+                            label = { Text(stringResource(R.string.mon_ha_open_only)) }
                         )
                     }
                     if (incidentsLoaded && incidents.isEmpty()) {
-                        item(key = "empty_state") { EmptyState(if (openOnly) "No open incidents." else "No incidents yet.") }
+                        item(key = "empty_state") { EmptyState(stringResource(if (openOnly) R.string.mon_ha_no_open else R.string.mon_ha_no_inc)) }
                     } else if (incidents.isNotEmpty()) {
-                        groupedRows(incidents, key = { inc -> "inc_" + (inc.id ?: inc) }, title = "Incidents") { inc ->
+                        groupedRows(incidents, key = { inc -> "inc_" + (inc.id ?: inc) }, title = incidentsTitle) { inc ->
                             HealthcheckIncidentItemView(
                                 inc, checkName = nameOf(inc.token, inc.name),
                                 onClick = if (inc.token != null) ({ openCheck(inc.token) }) else null
@@ -162,9 +166,9 @@ fun Hc2ActivityView(navController: NavHostController, mainPadding: PaddingValues
             } else {
                 RefreshableList(refreshing, { loadEvents(more = false, pull = true) }, verticalArrangement = Arrangement.spacedBy(0.dp)) {
                     if (eventsLoaded && events.isEmpty()) {
-                        item(key = "empty_state") { EmptyState("No events yet.") }
+                        item(key = "empty_state") { EmptyState(stringResource(R.string.mon_ha_no_events)) }
                     } else if (events.isNotEmpty()) {
-                        groupedRows(events, key = { ev -> "ev_" + (ev.id ?: ev) }, title = "Events") { ev ->
+                        groupedRows(events, key = { ev -> "ev_" + (ev.id ?: ev) }, title = eventsTitle) { ev ->
                             HealthcheckEventItemView(
                                 ev, checkName = nameOf(ev.token),
                                 onClick = if (ev.token != null) ({ openCheck(ev.token) }) else null
@@ -174,7 +178,7 @@ fun Hc2ActivityView(navController: NavHostController, mainPadding: PaddingValues
                     if (nextBefore != null) {
                         item(key = "more") {
                             TextButton(onClick = { loadEvents(more = true) }, modifier = Modifier.fillMaxWidth()) {
-                                Text("Load more")
+                                Text(stringResource(R.string.mon_ha_more))
                             }
                         }
                     }

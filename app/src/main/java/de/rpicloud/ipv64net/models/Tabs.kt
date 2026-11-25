@@ -16,6 +16,8 @@ import androidx.compose.runtime.collectAsState
 import androidx.navigation.NavGraph
 import de.rpicloud.ipv64net.R
 import de.rpicloud.ipv64net.main.views.network.ConnectedNodes
+import androidx.annotation.StringRes
+import de.rpicloud.ipv64net.helper.AppStrings
 
 /**
  * Alle Navigationsziele. Die Route ist immer der Enum-Name (Tabs.getRoute(tab) == tab.name).
@@ -90,7 +92,8 @@ enum class Tab {
     logs,
     notification_logs,
     my_ip,
-    about
+    about,
+    whats_new
 }
 
 sealed class Tabs {
@@ -183,73 +186,78 @@ sealed class Tabs {
             // More: Account, Tools, Benachrichtigungen, Security und Nodes; network (Infrastructure-Hub) vorerst
             // nicht erreichbar
             Tab.settings, Tab.account, Tab.account_details, Tab.account_edit, Tab.api_keys, Tab.account_links,
-            Tab.logs, Tab.notification_logs, Tab.my_ip, Tab.about, Tab.channels, Tab.channel_new, Tab.channel_edit, Tab.push_setup,
+            Tab.logs, Tab.notification_logs, Tab.my_ip, Tab.about, Tab.whats_new, Tab.channels, Tab.channel_new, Tab.channel_edit, Tab.push_setup,
             Tab.hc2_settings, Tab.network, Tab.nodes, Tab.node_details, Tab.node_module,
             Tab.threat_lookup, Tab.threat_stats, Tab.threat_watch, Tab.password_check, Tab.honeypot -> Tab.settings
         }
 
-        /** Titel bzw. Beschriftung eines Ziels (Tab-Leiste, TopAppBar, Hub-Einträge). */
-        fun getLabel(tab: Tab): String = when (tab) {
-            Tab.welcome -> "Welcome"
-            Tab.login -> "Login"
-            Tab.domains -> "DynDNS"
-            Tab.domain_details -> "Domain"
-            Tab.domain_settings -> "Domain settings"
-            Tab.domain_record_edit -> "Edit record"
-            Tab.monitoring -> "Monitoring"
-            Tab.healthcheck -> "Healthchecks"
-            Tab.healthcheck_new -> "New healthcheck"
-            Tab.healthcheck_edit -> "Edit healthcheck"
-            Tab.healthcheck_details -> "Healthcheck"
-            Tab.node_check_edit -> "Edit node healthcheck"
-            Tab.node_check_details -> "Node healthcheck"
-            Tab.monitor64_host_edit -> "Edit Monitor64 host"
-            Tab.monitor64_host_details -> "Monitor64 host"
-            Tab.node_dns_log -> "Query log"
-            Tab.node_dns_records -> "Local DNS records"
-            Tab.channels -> "Channels"
-            Tab.channel_new -> "New channel"
-            Tab.channel_edit -> "Edit channel"
-            Tab.push_setup -> "Push notifications"
-            Tab.hc2_activity -> "Activity"
-            Tab.maintenance -> "Maintenance"
-            Tab.maintenance_edit -> "Maintenance window"
-            Tab.hc2_settings -> "Notification settings"
-            Tab.status_pages -> "Status pages"
-            Tab.status_page_edit -> "Status page"
-            Tab.failover -> "DNS failover"
-            Tab.failover_details -> "Failover policy"
-            Tab.failover_edit -> "Edit failover policy"
-            Tab.offline_pages -> "Offline pages"
-            Tab.offline_page_edit -> "Offline page"
-            Tab.network -> "Infrastructure"
-            Tab.cdn -> "CDN64"
-            Tab.cdn_details -> "CDN domain"
-            Tab.cdn_settings -> "CDN settings"
-            Tab.proxy64 -> "Proxy64"
-            Tab.proxy_host_edit -> "Proxy host"
-            Tab.dns64 -> "DNS64"
-            Tab.dns64_details -> "DNS64 client"
-            Tab.nodes -> "Nodes"
-            Tab.node_details -> "Node"
-            Tab.node_dns -> "Local DNS"
-            Tab.node_module -> "Module"
-            Tab.threat_lookup -> "IP lookup & My IP"
-            Tab.threat_stats -> "Threat statistics"
-            Tab.threat_watch -> "Early warning"
-            Tab.password_check -> "Password check"
-            Tab.honeypot -> "Honeypot"
-            Tab.settings -> "More"
-            Tab.account -> "Account"
-            Tab.account_details -> "Account details"
-            Tab.account_edit -> "Edit account"
-            Tab.api_keys -> "API keys"
-            Tab.account_links -> "Account links"
-            Tab.logs -> "Logs"
-            Tab.notification_logs -> "Notification logs"
-            Tab.my_ip -> "My IP"
-            Tab.about -> "About"
+        /** Beschriftung eines Ziels als String-Ressource. */
+        @StringRes
+        fun labelRes(tab: Tab): Int = when (tab) {
+            Tab.welcome -> R.string.app_tab_welcome
+            Tab.login -> R.string.app_tab_login
+            Tab.domains -> R.string.app_tab_domains
+            Tab.domain_details -> R.string.app_tab_domain_details
+            Tab.domain_settings -> R.string.app_tab_domain_settings
+            Tab.domain_record_edit -> R.string.app_tab_domain_record_edit
+            Tab.monitoring -> R.string.app_tab_monitoring
+            Tab.healthcheck -> R.string.app_tab_healthcheck
+            Tab.healthcheck_new -> R.string.app_tab_healthcheck_new
+            Tab.healthcheck_edit -> R.string.app_tab_healthcheck_edit
+            Tab.healthcheck_details -> R.string.app_tab_healthcheck_details
+            Tab.node_check_edit -> R.string.app_tab_node_check_edit
+            Tab.node_check_details -> R.string.app_tab_node_check_details
+            Tab.monitor64_host_edit -> R.string.app_tab_monitor64_host_edit
+            Tab.monitor64_host_details -> R.string.app_tab_monitor64_host_details
+            Tab.node_dns_log -> R.string.app_tab_node_dns_log
+            Tab.node_dns_records -> R.string.app_tab_node_dns_records
+            Tab.channels -> R.string.app_tab_channels
+            Tab.channel_new -> R.string.app_tab_channel_new
+            Tab.channel_edit -> R.string.app_tab_channel_edit
+            Tab.push_setup -> R.string.app_tab_push_setup
+            Tab.hc2_activity -> R.string.app_tab_hc2_activity
+            Tab.maintenance -> R.string.app_tab_maintenance
+            Tab.maintenance_edit -> R.string.app_tab_maintenance_edit
+            Tab.hc2_settings -> R.string.app_tab_hc2_settings
+            Tab.status_pages -> R.string.app_tab_status_pages
+            Tab.status_page_edit -> R.string.app_tab_status_page_edit
+            Tab.failover -> R.string.app_tab_failover
+            Tab.failover_details -> R.string.app_tab_failover_details
+            Tab.failover_edit -> R.string.app_tab_failover_edit
+            Tab.offline_pages -> R.string.app_tab_offline_pages
+            Tab.offline_page_edit -> R.string.app_tab_offline_page_edit
+            Tab.network -> R.string.app_tab_network
+            Tab.cdn -> R.string.app_tab_cdn
+            Tab.cdn_details -> R.string.app_tab_cdn_details
+            Tab.cdn_settings -> R.string.app_tab_cdn_settings
+            Tab.proxy64 -> R.string.app_tab_proxy64
+            Tab.proxy_host_edit -> R.string.app_tab_proxy_host_edit
+            Tab.dns64 -> R.string.app_tab_dns64
+            Tab.dns64_details -> R.string.app_tab_dns64_details
+            Tab.nodes -> R.string.app_tab_nodes
+            Tab.node_details -> R.string.app_tab_node_details
+            Tab.node_dns -> R.string.app_tab_node_dns
+            Tab.node_module -> R.string.app_tab_node_module
+            Tab.threat_lookup -> R.string.app_tab_threat_lookup
+            Tab.threat_stats -> R.string.app_tab_threat_stats
+            Tab.threat_watch -> R.string.app_tab_threat_watch
+            Tab.password_check -> R.string.app_tab_password_check
+            Tab.honeypot -> R.string.app_tab_honeypot
+            Tab.settings -> R.string.app_tab_settings
+            Tab.account -> R.string.app_tab_account
+            Tab.account_details -> R.string.app_tab_account_details
+            Tab.account_edit -> R.string.app_tab_account_edit
+            Tab.api_keys -> R.string.app_tab_api_keys
+            Tab.account_links -> R.string.app_tab_account_links
+            Tab.logs -> R.string.app_tab_logs
+            Tab.notification_logs -> R.string.app_tab_notification_logs
+            Tab.my_ip -> R.string.app_tab_my_ip
+            Tab.about -> R.string.app_tab_about
+            Tab.whats_new -> R.string.app_tab_whats_new
         }
+
+        /** Titel bzw. Beschriftung eines Ziels (Tab-Leiste, TopAppBar, Hub-Einträge); folgt der App-Sprache. */
+        fun getLabel(tab: Tab): String = AppStrings.get(labelRes(tab))
 
         /** Icon im ausgewählten Zustand (Tab-Leiste). */
         fun getSelectedIcon(tab: Tab): Int = when (tab) {
@@ -293,6 +301,7 @@ sealed class Tabs {
             Tab.logs, Tab.notification_logs -> R.drawable.data_info_alert_24px
             Tab.my_ip -> R.drawable.bring_your_own_ip_24px
             Tab.about -> R.drawable.info_24px
+            Tab.whats_new -> R.drawable.bolt_24px
             Tab.domain_settings -> R.drawable.tune_24px
             Tab.domain_record_edit -> R.drawable.edit_24px
             else -> R.drawable.settings_24px

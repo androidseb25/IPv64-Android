@@ -1,6 +1,7 @@
 package de.rpicloud.ipv64net.main.views
 
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.res.stringResource
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -36,10 +37,10 @@ fun DomainDnsNewSheet(fqdn: String, onDismiss: () -> Unit, onCreated: () -> Unit
         val prefix = dnsPrefix.trim()
         val value = dnsValue.trim()
         if (value.isEmpty()) {
-            req.message("Empty field", "Please fill the DNS value field!", R.drawable.warning_24px)
+            req.message(ctx.getString(R.string.dom_empty_field), ctx.getString(R.string.dom_fill_dns_value), R.drawable.warning_24px)
             return
         }
-        req.launch(scope, spinner = "Saving DNS Record...") {
+        req.launch(scope, spinner = ctx.getString(R.string.dom_saving_dns_record)) {
             ipv64Request {
                 IPv64Client.get(ctx).records.create(
                     domain = fqdn,
@@ -54,17 +55,17 @@ fun DomainDnsNewSheet(fqdn: String, onDismiss: () -> Unit, onCreated: () -> Unit
     }
 
     ActionSheet(
-        title = "New DNS record",
+        title = stringResource(R.string.dom_new_dns_record),
         subtitle = fqdn,
         onDismiss = onDismiss,
-        confirmLabel = "Create",
+        confirmLabel = stringResource(R.string.dom_create),
         confirmEnabled = dnsValue.isNotBlank() && !req.isBusy,
         onConfirm = { onSave() },
         dismissible = !req.isBusy
     ) {
-        FormTextField("Name", dnsPrefix, { dnsPrefix = it }, placeholder = "dkim._domainkey", supporting = "Empty = the domain itself")
-        FormDropdown("Type", dnsRecordType, types, { it }, { dnsRecordType = it })
-        FormTextField("Value", dnsValue, { dnsValue = it }, placeholder = "IP or TXT content")
+        FormTextField(stringResource(R.string.dom_name), dnsPrefix, { dnsPrefix = it }, placeholder = "dkim._domainkey", supporting = stringResource(R.string.dom_empty_is_domain))
+        FormDropdown(stringResource(R.string.dom_type), dnsRecordType, types, { it }, { dnsRecordType = it })
+        FormTextField(stringResource(R.string.dom_value), dnsValue, { dnsValue = it }, placeholder = stringResource(R.string.dom_ph_ip_or_txt))
     }
     RequestStateHost(req)
 }

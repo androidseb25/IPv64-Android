@@ -1,5 +1,7 @@
 package de.rpicloud.ipv64net.main.views.network
 
+import de.rpicloud.ipv64net.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -50,7 +52,7 @@ private fun QuotaTile(
             val secondary = MaterialTheme.colorScheme.onSurfaceVariant
             Text(value, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
             Text(title, style = MaterialTheme.typography.bodySmall, color = secondary)
-            Text(limit?.let { "Limit: $it" } ?: "No limit", style = MaterialTheme.typography.labelSmall, color = secondary)
+            Text(limit?.let { stringResource(R.string.net_quota_limit, it) } ?: stringResource(R.string.net_quota_no_limit), style = MaterialTheme.typography.labelSmall, color = secondary)
             if (fraction != null) {
                 LinearProgressIndicator(
                     progress = { fraction.coerceIn(0f, 1f) },
@@ -85,12 +87,12 @@ fun CdnStatsCard(usage: MeUsage?, quota: CDNOnlineQuota? = null, modifier: Modif
         domainCount = d?.used ?: 0
         domainLimit = d?.limit
         domainFraction = d?.limit?.takeIf { it > 0 }?.let { (d.used ?: 0).toFloat() / it }
-        domainHint = d?.oldCdn?.takeIf { it > 0 }?.let { "$it in the old CDN" }
+        domainHint = d?.oldCdn?.takeIf { it > 0 }?.let { stringResource(R.string.net_quota_old_cdn, it) }
         val t = quota.trafficMb
         trafficUsedGb = (t?.used ?: 0.0) / 1024
         trafficLimit = t?.limit?.let { (it.toDouble() / 1024).gbText() }
         trafficFraction = t?.limit?.takeIf { it > 0 }?.let { ((t.used ?: 0.0) / it).toFloat() }
-        bandwidth = quota.bandwidthMbit?.let { if (it > 0) "Bandwidth: $it Mbit/s" else "Bandwidth: unlimited" }
+        bandwidth = quota.bandwidthMbit?.let { if (it > 0) stringResource(R.string.net_quota_bw, it) else stringResource(R.string.net_quota_bw_unlimited) }
     } else {
         val d = usage?.cdnDomains
         val t = usage?.cdnTrafficGb
@@ -105,14 +107,14 @@ fun CdnStatsCard(usage: MeUsage?, quota: CDNOnlineQuota? = null, modifier: Modif
         bandwidth = null
     }
     Row(modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        QuotaTile("CDN domains", domainCount.toString(), domainLimit?.toString(), domainFraction, Modifier.weight(1f), domainHint)
+        QuotaTile(stringResource(R.string.net_quota_domains), domainCount.toString(), domainLimit?.toString(), domainFraction, Modifier.weight(1f), domainHint)
         QuotaTile(
-            "Monthly CDN traffic",
+            stringResource(R.string.net_quota_traffic),
             trafficUsedGb.gbText(),
             trafficLimit,
             trafficFraction,
             Modifier.weight(1f),
-            trafficUsedGb.forecastGb()?.let { "Projected: ${it.gbText()}" },
+            trafficUsedGb.forecastGb()?.let { stringResource(R.string.net_quota_projected, it.gbText()) },
             bandwidth
         )
     }

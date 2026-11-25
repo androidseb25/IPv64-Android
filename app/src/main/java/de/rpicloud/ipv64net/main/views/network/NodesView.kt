@@ -1,5 +1,6 @@
 package de.rpicloud.ipv64net.main.views.network
 
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -81,7 +82,7 @@ fun NodesView(navController: NavHostController, mainPadding: PaddingValues) {
         req.notAvailable = null
         req.launch(
             scope,
-            spinner = if (pull || nodes != null) null else "Loading...",
+            spinner = if (pull || nodes != null) null else ctx.getString(R.string.net_loading),
             retry = { load(true) },
             planGate = true,
             onFinally = { refreshing = false }
@@ -108,8 +109,8 @@ fun NodesView(navController: NavHostController, mainPadding: PaddingValues) {
             Hc2AccountCache.invalidate()
             if (found == null) {
                 req.message(
-                    "Node not visible yet",
-                    "The node has not fetched its token yet. Make sure it is online and has internet access, then pull down to refresh."
+                    ctx.getString(R.string.net_nodes_not_visible),
+                    ctx.getString(R.string.net_nodes_not_visible_msg)
                 )
             }
         }
@@ -135,7 +136,7 @@ fun NodesView(navController: NavHostController, mainPadding: PaddingValues) {
                 IPv64Client.get(ctx).nodes.link(LinkNodeRequest(code = code, location = location, remoteMgmt = mgmt))
             }
             if (result.accepted == false) {
-                linkError = result.detail?.takeIf { it.isNotBlank() } ?: "The code was not accepted."
+                linkError = result.detail?.takeIf { it.isNotBlank() } ?: ctx.getString(R.string.net_nodes_code_rejected)
                 return@launch
             }
             showLink = false
@@ -153,7 +154,7 @@ fun NodesView(navController: NavHostController, mainPadding: PaddingValues) {
         mainPadding = mainPadding,
         fab = {
             FloatingActionButton(onClick = { showAdd = true }) {
-                Icon(painter = painterResource(R.drawable.add_24px), contentDescription = "Add node")
+                Icon(painter = painterResource(R.drawable.add_24px), contentDescription = stringResource(R.string.net_nodes_add_cd))
             }
         }
     ) {
@@ -163,7 +164,7 @@ fun NodesView(navController: NavHostController, mainPadding: PaddingValues) {
         val cloudIds = list.mapNotNull { it.nodeId }.toSet()
         val direct = directIds.filter { it !in cloudIds }
         if (unavailable != null && direct.isEmpty()) {
-            NotAvailableView("Nodes", unavailable)
+            NotAvailableView(stringResource(R.string.net_nodes), unavailable)
         } else {
             RefreshableList(
                 refreshing = refreshing,
@@ -177,10 +178,10 @@ fun NodesView(navController: NavHostController, mainPadding: PaddingValues) {
                                 modifier = Modifier.padding(16.dp),
                                 verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                Text("Waiting for the node", style = MaterialTheme.typography.titleMedium)
+                                Text(stringResource(R.string.net_nodes_waiting), style = MaterialTheme.typography.titleMedium)
                                 LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                                 Text(
-                                    "The node fetches its token itself. This usually takes less than a minute.",
+                                    stringResource(R.string.net_nodes_waiting_msg),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -190,7 +191,7 @@ fun NodesView(navController: NavHostController, mainPadding: PaddingValues) {
                 }
                 if (nodes != null && list.isEmpty() && direct.isEmpty()) {
                     item(key = "empty_state") {
-                        EmptyState("No nodes yet. Tap + to link a node with the code your Node64 shows under \"ipv64 link\", or connect to one directly.")
+                        EmptyState(stringResource(R.string.net_nodes_empty))
                     }
                 } else if (list.isNotEmpty() || direct.isNotEmpty()) {
                     item(key = "nodes") {

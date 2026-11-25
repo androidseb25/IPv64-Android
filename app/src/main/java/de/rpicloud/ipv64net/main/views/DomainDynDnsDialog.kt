@@ -1,6 +1,7 @@
 package de.rpicloud.ipv64net.main.views
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -72,7 +73,7 @@ fun DomainDynDnsDialog(domain: String, req: RequestState, onClose: (updated: Boo
             try {
                 val ip = myIp(family)
                 if (ip == null) {
-                    myIpHint = if (family == IpFamily.IPV4) "No public IPv4 address found." else "No public IPv6 address found."
+                    myIpHint = ctx.getString(if (family == IpFamily.IPV4) R.string.dom_no_ipv4 else R.string.dom_no_ipv6)
                 } else if (family == IpFamily.IPV4) ipv4 = ip else ipv6 = ip
             } finally {
                 if (family == IpFamily.IPV4) loadingV4 = false else loadingV6 = false
@@ -81,7 +82,7 @@ fun DomainDynDnsDialog(domain: String, req: RequestState, onClose: (updated: Boo
     }
 
     fun submit() {
-        req.launch(scope, spinner = "Updating...", context = IPv64Context.Update) {
+        req.launch(scope, spinner = ctx.getString(R.string.dom_updating), context = IPv64Context.Update) {
             val r = ipv64Request {
                 IPv64Client.get(ctx).dynDns.update(
                     domain,
@@ -98,13 +99,13 @@ fun DomainDynDnsDialog(domain: String, req: RequestState, onClose: (updated: Boo
     val done = result
     if (done != null) {
         // Ergebnisansicht
-        ActionSheet(title = "DynDNS update", onDismiss = { onClose(true) }, confirmLabel = "Done", onConfirm = { onClose(true) }) {
+        ActionSheet(title = stringResource(R.string.dom_dyndns_update), onDismiss = { onClose(true) }, confirmLabel = stringResource(R.string.dom_done), onConfirm = { onClose(true) }) {
             Text(
-                if (done.changed == true) "At least one record was changed." else "No record was changed.",
+                if (done.changed == true) stringResource(R.string.dom_changed_some) else stringResource(R.string.dom_changed_none),
                 style = MaterialTheme.typography.bodyMedium
             )
             if (done.results.isEmpty()) {
-                Text("The server returned no results per IP.", style = MaterialTheme.typography.bodySmall)
+                Text(stringResource(R.string.dom_no_results_per_ip), style = MaterialTheme.typography.bodySmall)
             }
             done.results.forEach { r ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -129,39 +130,38 @@ fun DomainDynDnsDialog(domain: String, req: RequestState, onClose: (updated: Boo
     }
 
     ActionSheet(
-        title = "Manual DynDNS update",
+        title = stringResource(R.string.dom_manual_dyndns),
         onDismiss = { if (!busy) onClose(false) },
-        confirmLabel = "Update",
+        confirmLabel = stringResource(R.string.dom_update),
         confirmEnabled = !busy && !v4Error && !v6Error,
         onConfirm = { submit() }
     ) {
         Text(
-            "Sets the A/AAAA records of $domain. Leave both addresses empty to use the address the request " +
-                    "comes from. Only public addresses are accepted; missing records are created.",
+            stringResource(R.string.dom_dyndns_desc, domain),
             style = MaterialTheme.typography.bodySmall
         )
-        SectionHeader("Addresses")
+        SectionHeader(stringResource(R.string.dom_addresses))
         FormTextField(
-            label = "IPv4 address",
+            label = stringResource(R.string.dom_ipv4_address),
             value = ipv4,
             onValue = { ipv4 = it.trim() },
-            placeholder = "e.g. 203.0.113.10",
-            supporting = if (v4Error) "Not a valid IPv4 address" else null,
+            placeholder = stringResource(R.string.dom_ph_ipv4),
+            supporting = if (v4Error) stringResource(R.string.dom_invalid_ipv4) else null,
             keyboardType = KeyboardType.Uri
         )
         FormTextField(
-            label = "IPv6 address",
+            label = stringResource(R.string.dom_ipv6_address),
             value = ipv6,
             onValue = { ipv6 = it.trim() },
-            placeholder = "e.g. 2001:db8::10",
-            supporting = if (v6Error) "Not a valid IPv6 address" else null,
+            placeholder = stringResource(R.string.dom_ph_ipv6),
+            supporting = if (v6Error) stringResource(R.string.dom_invalid_ipv6) else null,
             keyboardType = KeyboardType.Uri
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             AssistChip(
                 onClick = { useMyIp(IpFamily.IPV4) },
                 enabled = !loadingV4,
-                label = { Text("My IPv4") },
+                label = { Text(stringResource(R.string.dom_my_ipv4)) },
                 leadingIcon = {
                     if (loadingV4) CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
                 }
@@ -169,7 +169,7 @@ fun DomainDynDnsDialog(domain: String, req: RequestState, onClose: (updated: Boo
             AssistChip(
                 onClick = { useMyIp(IpFamily.IPV6) },
                 enabled = !loadingV6,
-                label = { Text("My IPv6") },
+                label = { Text(stringResource(R.string.dom_my_ipv6)) },
                 leadingIcon = {
                     if (loadingV6) CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
                 }
@@ -178,13 +178,13 @@ fun DomainDynDnsDialog(domain: String, req: RequestState, onClose: (updated: Boo
         myIpHint?.let {
             Text(it, style = MaterialTheme.typography.bodySmall, color = colorResource(R.color.ipv64_orange))
         }
-        SectionHeader("Record")
+        SectionHeader(stringResource(R.string.dom_record))
         FormTextField(
-            label = "Prefix (optional)",
+            label = stringResource(R.string.dom_prefix_optional),
             value = prefix,
             onValue = { prefix = it.trim() },
-            placeholder = "e.g. nas",
-            supporting = "Empty = the domain itself"
+            placeholder = stringResource(R.string.dom_ph_prefix_nas),
+            supporting = stringResource(R.string.dom_empty_is_domain)
         )
     }
 }
