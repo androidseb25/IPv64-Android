@@ -1,5 +1,6 @@
 package de.rpicloud.ipv64net.main.views.security
 
+import androidx.compose.ui.res.stringResource
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.colorResource
@@ -14,16 +15,16 @@ import de.sr.ipv64.model.ThreatWatchAlert
 fun ThreatAlertItemView(alert: ThreatWatchAlert, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val sourceText = when (alert.source) {
         "dyndns" -> "DynDNS"
-        "network" -> "Network"
+        "network" -> stringResource(R.string.mon_ta_network)
         else -> alert.source
     }
     val target = alert.label?.takeIf { it.isNotBlank() } ?: alert.cidr
 
     val facts = listOfNotNull(
-        alert.score?.let { "Score $it" },
-        alert.details?.accounts?.let { "$it accounts" },
-        alert.details?.events?.let { "${it.formatCount()} events" },
-        alert.details?.reason?.takeIf { it.isNotBlank() }?.let { "Reason: ${prettyKey(it)}" }
+        alert.score?.let { stringResource(R.string.mon_ta_score, it) },
+        alert.details?.accounts?.let { stringResource(R.string.mon_ta_accounts, it) },
+        alert.details?.events?.let { stringResource(R.string.mon_ta_events, it.formatCount()) },
+        alert.details?.reason?.takeIf { it.isNotBlank() }?.let { stringResource(R.string.mon_ta_reason, prettyKey(it)) }
     )
     val seen = alert.details?.seen?.firstOrNull()
     val top = seen?.let { listOfNotNull(it.service, it.port?.toString(), it.kind).joinToString(" · ") }
@@ -33,7 +34,7 @@ fun ThreatAlertItemView(alert: ThreatWatchAlert, onClick: () -> Unit, modifier: 
         listOfNotNull(sourceText, target).joinToString(" · "),
         alert.kinds.takeIf { it.isNotEmpty() }?.joinToString(", "),
         facts.takeIf { it.isNotEmpty() }?.joinToString(" · "),
-        top?.takeIf { it.isNotEmpty() }?.let { "Top: $it" },
+        top?.takeIf { it.isNotEmpty() }?.let { stringResource(R.string.mon_ta_top, it) },
         time
     ).joinToString("\n")
 
@@ -43,8 +44,8 @@ fun ThreatAlertItemView(alert: ThreatWatchAlert, onClick: () -> Unit, modifier: 
         subtitle = subtitle,
         subtitleMaxLines = 5,
         trailing = {
-            if (alert.listed == true) StatusChip("Listed", colorResource(R.color.ipv64_red))
-            else StatusChip("Seen", colorResource(R.color.ipv64_orange))
+            if (alert.listed == true) StatusChip(stringResource(R.string.mon_s_listed), colorResource(R.color.ipv64_red))
+            else StatusChip(stringResource(R.string.mon_ta_seen), colorResource(R.color.ipv64_orange))
         },
         onClick = onClick,
         modifier = modifier

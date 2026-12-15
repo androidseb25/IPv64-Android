@@ -1,5 +1,7 @@
 package de.rpicloud.ipv64net.main.views.network
 
+import androidx.annotation.StringRes
+import androidx.compose.ui.res.stringResource
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.ui.graphics.Color
@@ -114,27 +116,30 @@ fun CdnDomain.isBusy(): Boolean =
 
 fun CdnDomainDetail.isBusy(): Boolean = toCdnDomain().isBusy()
 
-fun CdnDomain.displayName(): String = domain?.takeIf { it.isNotBlank() } ?: "Domain …" + id.orEmpty().takeLast(4)
+@Composable
+fun CdnDomain.displayName(): String = domain?.takeIf { it.isNotBlank() } ?: stringResource(R.string.net_cdn_domain_fallback, id.orEmpty().takeLast(4))
 
 // =============================================================================================
 // Beschriftungen und Farben
 // =============================================================================================
 
-fun CdnPendingTask.label(): String = when (this) {
-    CdnPendingTask.SERVER_ASSIGNMENT -> "Assigning CDN server"
-    CdnPendingTask.DNS -> "Updating DNS"
-    CdnPendingTask.CONFIG_DEPLOY -> "Deploying configuration"
-    CdnPendingTask.CERTIFICATE -> "Issuing certificate"
-    CdnPendingTask.SERVER_MOVE -> "Moving to another server"
-    CdnPendingTask.DELETION -> "Removing from CDN"
-}
+@Composable
+fun CdnPendingTask.label(): String = stringResource(when (this) {
+    CdnPendingTask.SERVER_ASSIGNMENT -> R.string.net_cdn_task_server
+    CdnPendingTask.DNS -> R.string.net_cdn_task_dns
+    CdnPendingTask.CONFIG_DEPLOY -> R.string.net_cdn_task_config
+    CdnPendingTask.CERTIFICATE -> R.string.net_cdn_task_cert
+    CdnPendingTask.SERVER_MOVE -> R.string.net_cdn_task_move
+    CdnPendingTask.DELETION -> R.string.net_cdn_task_delete
+})
 
-fun CdnProxyState?.proxyLabel(): String = when (this) {
-    CdnProxyState.ON -> "Proxy on"
-    CdnProxyState.OFF -> "Proxy off"
-    CdnProxyState.DISABLING -> "Proxy switching off"
-    null -> "Proxy unknown"
-}
+@Composable
+fun CdnProxyState?.proxyLabel(): String = stringResource(when (this) {
+    CdnProxyState.ON -> R.string.net_cdn_proxy_state_on
+    CdnProxyState.OFF -> R.string.net_cdn_proxy_state_off
+    CdnProxyState.DISABLING -> R.string.net_cdn_proxy_state_disabling
+    null -> R.string.net_cdn_proxy_state_unknown
+})
 
 @Composable
 fun CdnProxyState?.proxyColor(): Color = colorResource(
@@ -145,13 +150,14 @@ fun CdnProxyState?.proxyColor(): Color = colorResource(
     }
 )
 
-fun CdnPortmapperState?.portmapperLabel(): String = when (this) {
-    CdnPortmapperState.ON -> "On"
-    CdnPortmapperState.OFF -> "Off"
-    CdnPortmapperState.DISABLING -> "Switching off"
-    CdnPortmapperState.SUSPENDED_TRAFFIC_LIMIT -> "Suspended (traffic limit reached)"
-    null -> "Unknown"
-}
+@Composable
+fun CdnPortmapperState?.portmapperLabel(): String = stringResource(when (this) {
+    CdnPortmapperState.ON -> R.string.net_on
+    CdnPortmapperState.OFF -> R.string.net_off
+    CdnPortmapperState.DISABLING -> R.string.net_cdn_pm_disabling
+    CdnPortmapperState.SUSPENDED_TRAFFIC_LIMIT -> R.string.net_cdn_pm_suspended
+    null -> R.string.net_unknown
+})
 
 @Composable
 fun CdnPortmapperState?.portmapperColor(): Color = colorResource(
@@ -163,31 +169,40 @@ fun CdnPortmapperState?.portmapperColor(): Color = colorResource(
     }
 )
 
-fun CdnFrontend?.frontendLabel(): String = when (this) {
-    CdnFrontend.HTTP -> "HTTP only"
-    CdnFrontend.HTTPS_REDIRECT -> "Redirect HTTP to HTTPS"
-    CdnFrontend.HTTP_AND_HTTPS -> "HTTP and HTTPS"
-    null -> "Unknown"
+@StringRes
+fun CdnFrontend?.frontendRes(): Int = when (this) {
+    CdnFrontend.HTTP -> R.string.net_cdn_frontend_http
+    CdnFrontend.HTTPS_REDIRECT -> R.string.net_cdn_frontend_redirect
+    CdnFrontend.HTTP_AND_HTTPS -> R.string.net_cdn_frontend_both
+    null -> R.string.net_unknown
 }
+
+@Composable
+fun CdnFrontend?.frontendLabel(): String = stringResource(frontendRes())
 
 fun CdnBackendScheme?.schemeLabel(): String = when (this) {
     CdnBackendScheme.HTTP -> "HTTP"
     CdnBackendScheme.HTTPS -> "HTTPS"
-    null -> "Unknown"
+    null -> "–"
 }
 
+@Composable
 fun CdnCertificate?.certificateLabel(): String = when (this) {
-    CdnCertificate.DEFAULT -> "Default certificate"
+    CdnCertificate.DEFAULT -> stringResource(R.string.net_cdn_cert_default)
     CdnCertificate.LETSENCRYPT -> "Let's Encrypt"
-    CdnCertificate.ISSUING -> "Being issued"
-    null -> "Unknown"
+    CdnCertificate.ISSUING -> stringResource(R.string.net_cdn_cert_issuing)
+    null -> stringResource(R.string.net_unknown)
 }
 
-fun CdnAccessListMode?.accessModeLabel(): String = when (this) {
-    CdnAccessListMode.ALLOWLIST -> "Allowlist (only listed addresses may connect)"
-    CdnAccessListMode.DENYLIST -> "Denylist (listed addresses are blocked)"
-    null -> "Unknown"
+@StringRes
+fun CdnAccessListMode?.accessModeRes(): Int = when (this) {
+    CdnAccessListMode.ALLOWLIST -> R.string.net_cdn_acl_allow
+    CdnAccessListMode.DENYLIST -> R.string.net_cdn_acl_deny
+    null -> R.string.net_unknown
 }
+
+@Composable
+fun CdnAccessListMode?.accessModeLabel(): String = stringResource(accessModeRes())
 
 fun CdnTransport?.transportLabel(): String = when (this) {
     CdnTransport.TCP -> "TCP"
@@ -195,30 +210,30 @@ fun CdnTransport?.transportLabel(): String = when (this) {
     null -> "TCP"
 }
 
-fun CdnRecordMode.modeTitle(): String = when (this) {
-    CdnRecordMode.FULL -> "Full"
-    CdnRecordMode.OTHER_FAMILY_ONLY -> "Other address family only"
-}
+@Composable
+fun CdnRecordMode.modeTitle(): String = stringResource(when (this) {
+    CdnRecordMode.FULL -> R.string.net_cdn_rec_full
+    CdnRecordMode.OTHER_FAMILY_ONLY -> R.string.net_cdn_rec_other
+})
 
-fun CdnRecordMode.modeDescription(): String = when (this) {
-    CdnRecordMode.FULL ->
-        "The name points completely to the CDN. All visitors reach your server through the CDN."
-    CdnRecordMode.OTHER_FAMILY_ONLY ->
-        "The record stays directly reachable and the CDN serves only the other address family, " +
-                "for example IPv4 for an IPv6-only connection. Only possible if this is the only record on its name."
-}
+@Composable
+fun CdnRecordMode.modeDescription(): String = stringResource(when (this) {
+    CdnRecordMode.FULL -> R.string.net_cdn_rec_full_desc
+    CdnRecordMode.OTHER_FAMILY_ONLY -> R.string.net_cdn_rec_other_desc
+})
 
 // Zustand eines Records im CDN-Kontext
-fun Record.cdnStateLabel(): String = when (state) {
-    RecordState.ACTIVE -> "Direct"
-    RecordState.INACTIVE -> "Inactive"
-    RecordState.CDN_PROXIED -> "Via CDN"
-    RecordState.CDN_PARTIAL -> "Partly via CDN"
-    RecordState.CDN_RECORD -> "Managed by CDN"
-    RecordState.FAILOVER_RECORD -> "Failover record"
-    RecordState.FAILOVER_REPLACED -> "Replaced by failover"
-    null -> "Unknown"
-}
+@Composable
+fun Record.cdnStateLabel(): String = stringResource(when (state) {
+    RecordState.ACTIVE -> R.string.net_cdn_state_direct
+    RecordState.INACTIVE -> R.string.net_inactive
+    RecordState.CDN_PROXIED -> R.string.net_cdn_state_via
+    RecordState.CDN_PARTIAL -> R.string.net_cdn_state_partial
+    RecordState.CDN_RECORD -> R.string.net_cdn_state_managed
+    RecordState.FAILOVER_RECORD -> R.string.net_cdn_state_failover
+    RecordState.FAILOVER_REPLACED -> R.string.net_cdn_state_failover_replaced
+    null -> R.string.net_unknown
+})
 
 @Composable
 fun Record.cdnStateColor(): Color = colorResource(
@@ -258,9 +273,10 @@ fun Double.formatMegabytes(): String =
     else if (this >= 1024) String.format(Locale.getDefault(), "%.2f GB", this / 1024)
     else String.format(Locale.getDefault(), "%.1f MB", this)
 
+@Composable
 fun CdnTraffic?.trafficText(): String {
     if (this == null) return "–"
-    return "in ${(incoming ?: 0.0).formatMegabytes()} · out ${(outgoing ?: 0.0).formatMegabytes()}"
+    return stringResource(R.string.net_traffic_in_out, (incoming ?: 0.0).formatMegabytes(), (outgoing ?: 0.0).formatMegabytes())
 }
 
 // =============================================================================================
@@ -271,22 +287,23 @@ fun CdnTraffic?.trafficText(): String {
 fun parsePort(text: String, range: IntRange = 1..65535): Int? =
     text.trim().toIntOrNull()?.takeIf { it in range }
 
-// Fehlertext für die Zugriffsliste (IP oder CIDR); null = gültig
-fun addressError(input: String): String? {
+// Fehlertext (String-Ressource) für die Zugriffsliste (IP oder CIDR); null = gültig
+@StringRes
+fun addressError(input: String): Int? {
     val value = input.trim()
-    if (value.isEmpty()) return "Enter an IP address or network."
+    if (value.isEmpty()) return R.string.net_addr_empty
     val parts = value.split('/')
-    if (parts.size > 2) return "Use the format 203.0.113.0/24 or 2001:db8::/32."
+    if (parts.size > 2) return R.string.net_addr_format
     val ip = parts[0]
     val v4 = isIpv4(ip)
     val v6 = !v4 && isIpv6(ip)
-    if (!v4 && !v6) return "Enter a valid IPv4 or IPv6 address."
+    if (!v4 && !v6) return R.string.net_addr_invalid
     if (parts.size == 2) {
         // Nur Ziffern: toIntOrNull würde auch Vorzeichen ("-0", "+8") akzeptieren
         val prefix = parts[1].takeIf { p -> p.isNotEmpty() && p.all { it in '0'..'9' } }?.toIntOrNull()
-            ?: return "The prefix length must be a number."
+            ?: return R.string.net_addr_prefix_nan
         val max = if (v4) 32 else 128
-        if (prefix !in 0..max) return "The prefix length must be between 0 and $max."
+        if (prefix !in 0..max) return if (v4) R.string.net_addr_prefix_v4 else R.string.net_addr_prefix_v6
     }
     return null
 }
@@ -295,12 +312,12 @@ fun addressError(input: String): String? {
 fun AccessListEntry.label(): String = address.orEmpty()
 
 /** Hinweis, wenn der Plan keine weitere CDN-Domain erlaubt (CdnView und Proxy64-Tab). */
-fun RequestState.cdnLimitMessage(availability: FeatureAvailability) {
+fun RequestState.cdnLimitMessage(ctx: Context, availability: FeatureAvailability) {
     val limit = availability as? FeatureAvailability.LimitReached
     message(
-        "Plan limit reached",
-        if (limit != null) "Your plan allows ${limit.limit} CDN domains. Remove one or upgrade your plan."
-        else "Your plan does not allow more CDN domains."
+        ctx.getString(R.string.net_plan_limit_title),
+        if (limit != null) ctx.getString(R.string.net_plan_limit_msg, limit.limit)
+        else ctx.getString(R.string.net_plan_limit_none)
     )
 }
 
@@ -309,22 +326,25 @@ fun RequestState.cdnLimitMessage(availability: FeatureAvailability) {
 // =============================================================================================
 
 /** Titel und Beschreibung eines CDN64-Modus. */
+@Composable
 fun cdnModeLabel(mode: Int): Pair<String, String> = when (mode) {
-    1 -> "Pass through (default)" to "The servers only pass the encrypted connection through; it is decrypted in your node. The right choice for almost everything."
-    2 -> "Terminate on the servers" to "The servers decrypt (own certificate) and filter there: blocklists, limits, HTTP/3. Good for small uploads. Not with TLS passthrough."
-    3 -> "Without Node64" to "The servers connect directly to a target that is reachable from the internet."
-    else -> "Mode $mode" to ""
+    1 -> stringResource(R.string.net_cdn_mode1_title) to stringResource(R.string.net_cdn_mode1_desc)
+    2 -> stringResource(R.string.net_cdn_mode2_title) to stringResource(R.string.net_cdn_mode2_desc)
+    3 -> stringResource(R.string.net_cdn_mode3_name) to stringResource(R.string.net_cdn_mode3_desc)
+    else -> stringResource(R.string.net_cdn_mode_n, mode) to ""
 }
 
+@Composable
 fun cdnModeFlow(mode: Int): String? = when (mode) {
-    1 -> "Visitor → CDN64 server (reads name only) → tunnel → Node64 (TLS ends here, your certificate) → service"
-    2 -> "Visitor → CDN64 server (TLS ends here, blocklists, IP limits) → tunnel → Node64 (request with real visitor IP) → service"
-    3 -> "Visitor → CDN64 server (cache, port mapper) → internet → your target"
+    1 -> stringResource(R.string.net_cdn_flow1)
+    2 -> stringResource(R.string.net_cdn_flow2)
+    3 -> stringResource(R.string.net_cdn_flow3)
     else -> null
 }
 
 /** Chip-/Listentext, z. B. "Mode 1". */
-fun cdnModeShort(mode: Int?): String = mode?.let { "Mode $it" } ?: "Mode ?"
+@Composable
+fun cdnModeShort(mode: Int?): String = mode?.let { stringResource(R.string.net_cdn_mode_n, it) } ?: stringResource(R.string.net_cdn_mode_unknown)
 
 /** CDN64-Status einer Node (null = nicht lesbar, [error] erklärt warum). */
 class NodeOnline(val id: String, val name: String, val status: de.sr.ipv64.node64.model.CDNOnlineStatus?, val error: String?)
@@ -334,7 +354,7 @@ suspend fun loadNodeOnline(ctx: Context): List<NodeOnline> = coroutineScope {
     ConnectedNodes.proxyIds.map { id ->
         async {
             val name = LocalNodeStore.name(ctx, id) ?: id
-            val node = nodeOf(ctx, id) ?: return@async NodeOnline(id, name, null, "No access saved for this node.")
+            val node = nodeOf(ctx, id) ?: return@async NodeOnline(id, name, null, ctx.getString(R.string.net_node_no_access))
             try {
                 NodeOnline(id, name, node.proxy.online(), null)
             } catch (e: de.sr.ipv64.IPv64Exception) {

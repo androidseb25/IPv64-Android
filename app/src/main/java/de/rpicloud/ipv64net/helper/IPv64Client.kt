@@ -14,6 +14,7 @@ import de.sr.ipv64.model.IpFamily
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeoutOrNull
+import de.rpicloud.ipv64net.R
 
 object IPv64Client {
     private var cachedKey: String? = null
@@ -99,7 +100,7 @@ suspend fun <T> ipv64Request(block: suspend () -> T): T {
     try {
         return block()
     } catch (e: IllegalArgumentException) {
-        throw IPv64NetworkException(e.message ?: "Invalid request", e)
+        throw IPv64NetworkException(e.message ?: AppStrings.get(R.string.app_err_invalid_request), e)
     }
 }
 
@@ -123,7 +124,7 @@ enum class IPv64Context { Create, Update, Other }
 // Entweder requestType (RequestDialogs) oder title/text (ErrorDialog) wird angezeigt
 data class IPv64Error(
     val requestType: RequestTyp? = null,
-    val title: String = "Loading error",
+    val title: String = AppStrings.get(R.string.app_err_loading),
     val text: String = ""
 )
 
@@ -131,8 +132,8 @@ fun IPv64Exception.toError(context: IPv64Context = IPv64Context.Other): IPv64Err
     if (this !is IPv64ApiException) {
         // Nicht lesbare Antwort mit Ursache anzeigen; echte Netzwerkfehler wie bisher als Verbindungsfehler
         return if (this is IPv64SerializationException) IPv64Error(
-            title = "Unexpected server response",
-            text = "The app could not read the server response. " + message.orEmpty().take(300)
+            title = AppStrings.get(R.string.app_err_unexpected),
+            text = AppStrings.get(R.string.app_err_unexpected_text, message.orEmpty().take(300))
         ) else IPv64Error(requestType = RequestTyp.WebsiteRequestFailed)
     }
     val info = "${code.orEmpty()} ${detail.orEmpty()}".lowercase()
@@ -153,14 +154,14 @@ fun IPv64Exception.toError(context: IPv64Context = IPv64Context.Other): IPv64Err
 
         // Serverfehler mit Text und Status anzeigen statt als Verbindungsfehler
         status >= 500 -> IPv64Error(
-            title = "Server error",
-            text = (detail ?: problem?.title ?: "The server could not process the request.") +
+            title = AppStrings.get(R.string.app_err_server),
+            text = (detail ?: problem?.title ?: AppStrings.get(R.string.app_err_server_text)) +
                     " (HTTP $status" + (code?.let { ", $it" } ?: "") + ")"
         )
         else -> {
             val text = detail ?: problem?.title ?: message.orEmpty()
             // Betroffenes Eingabefeld anhängen, damit Validierungsfehler zuordenbar sind
-            IPv64Error(text = field?.let { "$text (field: $it)" } ?: text)
+            IPv64Error(text = field?.let { AppStrings.get(R.string.app_err_field, text, it) } ?: text)
         }
     }
 }

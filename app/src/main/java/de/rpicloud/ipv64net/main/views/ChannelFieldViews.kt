@@ -50,6 +50,8 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import androidx.compose.ui.res.stringResource
+import de.rpicloud.ipv64net.helper.AppStrings
 
 // ---------------------------------------------------------------------------------------------
 // Feld-Hilfen
@@ -131,16 +133,16 @@ internal fun buildChannelConfig(
 internal fun channelFieldError(field: Hc2ChannelTypeField, value: String, required: Boolean): String? {
     if (field.kindKey == "bool") return null
     val text = value.trim()
-    if (text.isEmpty()) return if (required) "Required" else null
-    if (field.kindKey == "number" && text.toDoubleOrNull() == null) return "Must be a number"
+    if (text.isEmpty()) return if (required) AppStrings.get(R.string.app_required) else null
+    if (field.kindKey == "number" && text.toDoubleOrNull() == null) return AppStrings.get(R.string.app_must_be_number)
     return null
 }
 
 // Titel und Text für das Ergebnis einer Testnachricht
 internal fun channelTestResultMessage(result: Hc2ChannelTestResult): Pair<String, String> = when {
-    result.sent == true -> "Test sent" to "The test notification was sent."
-    result.queuedAtNode == true -> "Test queued" to "The test notification was queued at the node."
-    else -> "Test not sent" to "The server did not send the test notification. Please check the channel settings."
+    result.sent == true -> AppStrings.get(R.string.app_test_sent) to AppStrings.get(R.string.app_test_sent_text)
+    result.queuedAtNode == true -> AppStrings.get(R.string.app_test_queued) to AppStrings.get(R.string.app_test_queued_text)
+    else -> AppStrings.get(R.string.app_test_not_sent) to AppStrings.get(R.string.app_test_not_sent_text)
 }
 
 // Fehlertext für Inline-Anzeigen (z. B. im Bestätigungsdialog)
@@ -295,7 +297,7 @@ fun ChannelSwitchRow(
 @Composable
 fun ChannelLanguageSelector(lang: String, onChange: (String) -> Unit) {
     Column {
-        Text("Language", style = MaterialTheme.typography.bodyLarge)
+        Text(stringResource(R.string.language_title), style = MaterialTheme.typography.bodyLarge)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FilterChip(selected = lang == "en", onClick = { onChange("en") }, label = { Text("English") })
             FilterChip(selected = lang == "de", onClick = { onChange("de") }, label = { Text("Deutsch") })
@@ -388,7 +390,7 @@ fun ChannelConfigField(
                 enabled = enabled,
                 label = { Text(label) },
                 placeholder = if (secret && secretIsSet) {
-                    { Text("Set – leave empty to keep") }
+                    { Text(stringResource(R.string.app_secret_set)) }
                 } else null,
                 singleLine = !multiLine,
                 minLines = if (multiLine) 3 else 1,
@@ -406,7 +408,7 @@ fun ChannelConfigField(
                                 painter = painterResource(
                                     id = if (revealed) R.drawable.visibility_off_24px else R.drawable.visibility_24px
                                 ),
-                                contentDescription = if (revealed) "Hide" else "Show"
+                                contentDescription = if (revealed) stringResource(R.string.app_hide) else stringResource(R.string.app_show)
                             )
                         }
                     }

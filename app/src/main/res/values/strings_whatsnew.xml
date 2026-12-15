@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="whatsnew_alarms_title">Alarm history</string>
+    <string name="whatsnew_alarms_text">The bell in Healthchecks shows the recent alarms of your checks, grouped by day.</string>
+    <string name="whatsnew_dns_title">DNS64</string>
+    <string name="whatsnew_dns_text">An old upstream error no longer looks like a current problem. Tap a server to see its recent errors.</string>
+    <string name="whatsnew_nodes_title">Nodes</string>
+    <string name="whatsnew_nodes_text">The app finds nodes in your network and helps you connect them directly.</string>
+    <string name="whatsnew_german_title">German</string>
+    <string name="whatsnew_german_text">The app is now also available in German.</string>
+    <string name="whatsnew_proxy_title">Proxy64 chart</string>
+    <string name="whatsnew_proxy_text">New chart for requests and traffic per node, 24 hours or 7 days, with values on touch.</string>
+    <string name="whatsnew_cdn_title">CDN64</string>
+    <string name="whatsnew_cdn_text">Usage now sits in the CDN64 screen, which also lists the domains you set up on the website without a Node64 (Mode 3).</string>
+    <string name="whatsnew_channels_title">Channels</string>
+    <string name="whatsnew_channels_text">Channels can be edited, including this device\'s channel.</string>
+    <string name="whatsnew_apikey_title">API key</string>
+    <string name="whatsnew_apikey_text">This app\'s API key can be copied.</string>
+    <string name="whatsnew_news_title">What\'s new</string>
+    <string name="whatsnew_news_text">You can find what\'s new at any time under More → App.</string>
+    <string name="whatsnew_fixes_title">Bug fixes</string>
+    <string name="whatsnew_fixes_text">The DynDNS IP check no longer counts CDN and failover records, so CDN domains no longer show a different IP.</string>
+    <string name="language_title">Language</string>
+    <string name="language_system">System default</string>
+    <string name="language_english">English</string>
+    <string name="language_german">Deutsch</string>
+</resources>

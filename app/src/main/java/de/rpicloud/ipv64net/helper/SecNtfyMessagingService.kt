@@ -27,6 +27,11 @@ import java.net.URL
  */
 class SecNtfyMessagingService : FirebaseMessagingService() {
 
+    override fun onCreate() {
+        super.onCreate()
+        AppStrings.init(applicationContext)
+    }
+
     @Suppress("OverridingDeprecatedMember", "DEPRECATION")
     override fun onNewToken(token: String) {
         super.onNewToken(token)
@@ -107,8 +112,8 @@ class SecNtfyMessagingService : FirebaseMessagingService() {
                             value
                         }
                     }
-                    val decryptedTitle = decrypt(title, "IPv64.net Notification", "title")
-                    val decryptedBody = decrypt(body, "New notification received", "body")
+                    val decryptedTitle = decrypt(title, AppStrings.get(R.string.app_push_default_title), "title")
+                    val decryptedBody = decrypt(body, AppStrings.get(R.string.app_push_default_body), "body")
                     val decryptedImage = decrypt(image, "", "image")
                     val builder = showNotification(notificationId, decryptedTitle, decryptedBody)
                     if (builder == null) {
@@ -143,10 +148,10 @@ class SecNtfyMessagingService : FirebaseMessagingService() {
 
         val channel = NotificationChannel(
             channelId,
-            "SecNtfy Notifications",
+            AppStrings.get(R.string.app_push_channel_name),
             NotificationManager.IMPORTANCE_HIGH,
         ).apply {
-            description = "Notifications received via SecNtfy"
+            description = AppStrings.get(R.string.app_push_channel_desc)
             enableLights(true)
             enableVibration(true)
         }

@@ -1,5 +1,6 @@
 package de.rpicloud.ipv64net.main.views.account
 
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -20,6 +21,8 @@ import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
 import de.rpicloud.ipv64net.R
 import de.rpicloud.ipv64net.helper.IPv64Client
+import de.rpicloud.ipv64net.helper.PreferencesManager
+import de.rpicloud.ipv64net.helper.copyText
 import de.rpicloud.ipv64net.helper.ipv64Request
 import de.rpicloud.ipv64net.helper.loadMe
 import de.rpicloud.ipv64net.main.views.FormDropdown
@@ -72,7 +75,7 @@ fun ApiKeysView(navController: NavHostController, mainPadding: PaddingValues) {
         if (pull) refreshing = true
         req.launch(
             scope,
-            spinner = if (pull) null else "Loading...",
+            spinner = if (pull) null else ctx.getString(R.string.mon_loading),
             retry = { load(true) },
             onFinally = { refreshing = false }
         ) {
@@ -83,7 +86,7 @@ fun ApiKeysView(navController: NavHostController, mainPadding: PaddingValues) {
     }
 
     fun create(name: String, expiresIn: Int) {
-        req.launch(scope, spinner = "Creating...") {
+        req.launch(scope, spinner = ctx.getString(R.string.mon_ak_creating)) {
             val created = ipv64Request { IPv64Client.get(ctx).apiKeys.create(name = name, expiresIn = expiresIn) }
             val updated = keys + created.withoutSecret()
             keys = updated
@@ -91,7 +94,7 @@ fun ApiKeysView(navController: NavHostController, mainPadding: PaddingValues) {
             showCreate = false
             val token = created.token
             if (token.isNullOrEmpty()) {
-                req.message("API key created", "The server did not return the key. Delete it and try again.")
+                req.message(ctx.getString(R.string.mon_ak_created_title), ctx.getString(R.string.mon_ak_no_key))
             } else {
                 newSecret = token
             }
@@ -103,12 +106,12 @@ fun ApiKeysView(navController: NavHostController, mainPadding: PaddingValues) {
         if (id == currentKeyId) return
         req.launch(
             scope,
-            spinner = "Deleting...",
+            spinner = ctx.getString(R.string.mon_deleting),
             onError = { e ->
                 if (e is IPv64ApiException && e.isConflict) {
                     req.message(
-                        "Key in use",
-                        e.detail ?: "This key is used by this app and cannot be deleted.",
+                        ctx.getString(R.string.mon_ak_conflict_title),
+                        e.detail ?: ctx.getString(R.string.mon_ak_conflict),
                         R.drawable.warning_24px
                     )
                     true
@@ -131,7 +134,7 @@ fun ApiKeysView(navController: NavHostController, mainPadding: PaddingValues) {
         fab = {
             if (loaded) {
                 FloatingActionButton(onClick = { showCreate = true }) {
-                    Icon(painter = painterResource(id = R.drawable.add_24px), contentDescription = "New API key")
+                    Icon(painter = painterResource(id = R.drawable.add_24px), contentDescription = stringResource(R.string.mon_ak_new_cd))
                 }
             }
         }
@@ -148,24 +151,36 @@ fun ApiKeysView(navController: NavHostController, mainPadding: PaddingValues) {
                         ListRow(
                             title = when {
                                 auth?.type == AuthType.API_KEY ->
-                                    "This app uses the API key \"${auth.keyName ?: "#${auth.keyId ?: "?"}"}\"."
+                                    stringResource(R.string.mon_ak_uses_key, auth.keyName ?: "#${auth.keyId ?: "?"}")
 
-                                auth?.type == AuthType.ACCOUNT_KEY -> "This app uses your account key."
-                                else -> "This app's key type is unknown."
+                                auth?.type == AuthType.ACCOUNT_KEY -> stringResource(R.string.mon_ak_uses_account)
+                                else -> stringResource(R.string.mon_ak_unknown_type)
                             },
-                            subtitle = "A new key is shown only once after creating it. Keys give full access to your " +
-                                    "account; delete keys you no longer use.",
+                            subtitle = stringResource(R.string.mon_ak_info),
                             subtitleMaxLines = 4,
                             icon = R.drawable.key_24px
                         )
                     }
                 }
+                val ownKey = PreferencesManager.loadString(ctx, "APIKEY")
+                if (ownKey.isNotEmpty()) {
+                    item(key = "copy_own") {
+                        ListGroup {
+                            ListRow(
+                                title = stringResource(R.string.mon_ak_copy_own),
+                                subtitle = stringResource(R.string.mon_ak_copy_own_d),
+                                icon = R.drawable.content_copy_24px,
+                                onClick = { copyText(ctx, ctx.getString(R.string.mon_ak_clip), ownKey, sensitive = true) }
+                            )
+                        }
+                    }
+                }
             }
             if (loaded && keys.isEmpty()) {
-                item(key = "empty_state") { EmptyState("No API keys yet.") }
+                item(key = "empty_state") { EmptyState(stringResource(R.string.mon_ak_empty)) }
             } else if (keys.isNotEmpty()) {
                 item(key = "keys") {
-                    ListGroup(title = "API keys (${keys.size})") {
+                    ListGroup(title = stringResource(R.string.mon_ak_list_title, keys.size)) {
                         keys.forEachIndexed { i, k ->
                             if (i > 0) GroupDivider(56.dp)
                             ApiKeyItemView(
@@ -190,9 +205,9 @@ fun ApiKeysView(navController: NavHostController, mainPadding: PaddingValues) {
 
     keyToDelete?.let { k ->
         ConfirmDialog(
-            title = "Delete API key?",
-            text = "\"${k.name ?: "Unnamed key"}\" stops working immediately. Apps and scripts using it lose access.",
-            confirmLabel = "Delete",
+            title = stringResource(R.string.mon_ak_del_title),
+            text = stringResource(R.string.mon_ak_del_text, k.name ?: stringResource(R.string.mon_ak_unnamed)),
+            confirmLabel = stringResource(R.string.mon_delete),
             destructive = true,
             onConfirm = { keyToDelete = null; delete(k) },
             onDismiss = { keyToDelete = null }
@@ -201,9 +216,9 @@ fun ApiKeysView(navController: NavHostController, mainPadding: PaddingValues) {
 
     newSecret?.let { secret ->
         SecretOnceDialog(
-            title = "New API key",
+            title = stringResource(R.string.mon_ak_new_title),
             secret = secret,
-            warning = "Copy the key now and store it securely. It is shown only once and cannot be retrieved later.",
+            warning = stringResource(R.string.mon_ak_warn),
             onDone = { newSecret = null }
         )
     }
@@ -215,27 +230,28 @@ fun ApiKeysView(navController: NavHostController, mainPadding: PaddingValues) {
 @Composable
 private fun CreateApiKeyDialog(busy: Boolean, onCreate: (String, Int) -> Unit, onDismiss: () -> Unit) {
     var name by remember { mutableStateOf("") }
-    var validityIdx by remember { mutableIntStateOf(API_KEY_VALIDITIES.indexOfFirst { it.first == "30 days" }.coerceAtLeast(0)) }
+    var validityIdx by remember { mutableIntStateOf(API_KEY_VALIDITIES.indexOfFirst { it.first == R.string.mon_ak_30d }.coerceAtLeast(0)) }
     val nameOk = name.isNotBlank() && name.length <= MAX_KEY_NAME
+    val validityLabels = API_KEY_VALIDITIES.mapIndexed { i, v -> i to stringResource(v.first) }.toMap()
     ActionSheet(
-        title = "New API key",
+        title = stringResource(R.string.mon_ak_new_title),
         onDismiss = { if (!busy) onDismiss() },
-        confirmLabel = "Create",
+        confirmLabel = stringResource(R.string.mon_ak_create),
         confirmEnabled = nameOk && !busy,
         onConfirm = { onCreate(name.trim(), API_KEY_VALIDITIES[validityIdx].second) }
     ) {
         FormTextField(
-            label = "Name",
+            label = stringResource(R.string.mon_name),
             value = name,
             onValue = { name = it.take(MAX_KEY_NAME) },
-            placeholder = "e.g. Home Assistant",
+            placeholder = stringResource(R.string.mon_ak_placeholder),
             supporting = "${name.length} / $MAX_KEY_NAME"
         )
         FormDropdown(
-            label = "Valid for",
+            label = stringResource(R.string.mon_ak_valid),
             value = validityIdx,
             options = API_KEY_VALIDITIES.indices.toList(),
-            labelOf = { API_KEY_VALIDITIES[it].first },
+            labelOf = { validityLabels[it].orEmpty() },
             onSelect = { validityIdx = it }
         )
     }

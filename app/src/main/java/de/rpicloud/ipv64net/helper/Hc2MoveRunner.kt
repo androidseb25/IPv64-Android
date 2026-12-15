@@ -7,6 +7,7 @@ import de.sr.ipv64.model.Hc2Execution
 import de.sr.ipv64.model.Hc2MoveCheckRequest
 import de.sr.ipv64.model.Hc2Testrun
 import kotlinx.coroutines.delay
+import de.rpicloud.ipv64net.R
 
 // Ergebnis eines Standortwechsels (move + Testlauf)
 sealed class Hc2MoveOutcome {
@@ -30,7 +31,7 @@ object Hc2MoveRunner {
             client.hc2.checks.move(token, Hc2MoveCheckRequest(execution = execution, nodeId = nodeId, locations = locations))
         }
         classify(run)?.let { return it }
-        val id = run.id ?: return Hc2MoveOutcome.Failed("The test run could not be started.")
+        val id = run.id ?: return Hc2MoveOutcome.Failed(AppStrings.get(R.string.app_move_not_started))
         var networkErrors = 0
         while (SystemClock.elapsedRealtime() < deadline) {
             delay(POLL_INTERVAL_MS)
@@ -51,7 +52,7 @@ object Hc2MoveRunner {
         return when (run.status?.lowercase()) {
             "ok" -> Hc2MoveOutcome.Applied
             "failed" -> Hc2MoveOutcome.Failed(failureMessage(run))
-            "expired" -> Hc2MoveOutcome.Failed("The test run expired before it finished.")
+            "expired" -> Hc2MoveOutcome.Failed(AppStrings.get(R.string.app_move_expired))
             else -> null
         }
     }
@@ -62,7 +63,7 @@ object Hc2MoveRunner {
         return when {
             msgs.isNotEmpty() -> msgs.joinToString("\n")
             !run.error.isNullOrBlank() -> run.error!!
-            else -> "The test run failed. The change was not applied."
+            else -> AppStrings.get(R.string.app_move_failed)
         }
     }
 }

@@ -1,6 +1,8 @@
 package de.rpicloud.ipv64net.main.views
 
 import androidx.compose.foundation.clickable
+import de.rpicloud.ipv64net.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -42,9 +44,9 @@ fun HealthcheckChannelPicker(
         ) {
             RadioButton(selected = useDefault, onClick = { onUseDefaultChange(true) })
             Column {
-                Text("Default channels", style = MaterialTheme.typography.bodyLarge)
+                Text(stringResource(R.string.dom_hc_default_channels), style = MaterialTheme.typography.bodyLarge)
                 Text(
-                    "Notify all channels marked as default",
+                    stringResource(R.string.dom_hc_default_channels_hint),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -57,12 +59,12 @@ fun HealthcheckChannelPicker(
             verticalAlignment = Alignment.CenterVertically
         ) {
             RadioButton(selected = !useDefault, onClick = { onUseDefaultChange(false) })
-            Text("Selected channels", style = MaterialTheme.typography.bodyLarge)
+            Text(stringResource(R.string.dom_hc_selected_channels), style = MaterialTheme.typography.bodyLarge)
         }
         if (!useDefault) {
             if (channels.isEmpty()) {
                 Text(
-                    "No channels yet. Create one under Monitoring › Channels.",
+                    stringResource(R.string.dom_hc_no_channels),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(start = 48.dp)
@@ -88,9 +90,11 @@ fun HealthcheckChannelPicker(
                     )
                     Column(modifier = Modifier.padding(start = 8.dp)) {
                         Text(ch.displayName, style = MaterialTheme.typography.bodyMedium)
+                        val disabledText = stringResource(R.string.dom_hc_disabled)
+                        val unverifiedText = stringResource(R.string.dom_hc_not_verified)
                         val badges = buildList {
-                            if (disabled) add("Disabled")
-                            if (unverified) add("Not verified")
+                            if (disabled) add(disabledText)
+                            if (unverified) add(unverifiedText)
                         }
                         if (badges.isNotEmpty()) Text(
                             badges.joinToString(" · "),

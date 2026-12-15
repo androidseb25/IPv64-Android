@@ -1,5 +1,6 @@
 package de.rpicloud.ipv64net.main.views
 
+import de.rpicloud.ipv64net.main.views.common.ScreenshotProtectionHint
 import de.rpicloud.ipv64net.main.views.common.SecureWindowEffect
 import android.annotation.SuppressLint
 import androidx.compose.foundation.layout.Arrangement
@@ -16,6 +17,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.isSpecified
@@ -52,6 +54,8 @@ import kotlinx.coroutines.launch
 import de.sr.ipv64.IPv64Exception
 import de.sr.ipv64.model.Me
 import de.sr.ipv64.model.UsageCounter
+import androidx.compose.ui.res.stringResource
+import de.rpicloud.ipv64net.helper.AppStrings
 
 @SuppressLint("ContextCastToActivity")
 @Composable
@@ -108,7 +112,7 @@ fun AccountView(navController: NavHostController, mainPadding: PaddingValues) {
                     ListGroup {
                         ListRow(
                             title = user.Username,
-                            subtitle = user.Information.ifEmpty { "No Information" },
+                            subtitle = user.Information.ifEmpty { stringResource(R.string.app_no_information) },
                             subtitleMaxLines = 1,
                             icon = R.drawable.account_circle_24px,
                             onClick = { navController.navigate(Tabs.getRoute(Tab.account_details)) { launchSingleTop = true } }
@@ -119,14 +123,14 @@ fun AccountView(navController: NavHostController, mainPadding: PaddingValues) {
             val usage = me?.usage
             item(key = "account") {
                 InfoGroup(
-                    "Account",
+                    stringResource(R.string.app_acc_group_account),
                     listOf(
-                        InfoItem("Username", me?.username.orEmpty().ifEmpty { "none" }),
-                        InfoItem("Account Plan", me?.plan?.name.orEmpty().ifEmpty { "none" }),
-                        InfoItem("Plan valid until", me?.plan?.let { it.validUntil?.formatGermanTime() ?: "unlimited" } ?: "–"),
-                        InfoItem("E-Mail", me?.email.orEmpty().ifEmpty { "none" }),
-                        InfoItem("Registered since", me?.registeredAt?.formatGermanTime() ?: "none"),
-                        InfoItem("Last login", me?.lastLoginAt?.formatGermanTime() ?: "none")
+                        InfoItem(stringResource(R.string.app_acc_username), me?.username.orEmpty().ifEmpty { stringResource(R.string.app_none) }),
+                        InfoItem(stringResource(R.string.app_acc_plan), me?.plan?.name.orEmpty().ifEmpty { stringResource(R.string.app_none) }),
+                        InfoItem(stringResource(R.string.app_acc_valid_until), me?.plan?.let { it.validUntil?.formatGermanTime() ?: stringResource(R.string.app_unlimited) } ?: "–"),
+                        InfoItem(stringResource(R.string.app_acc_email), me?.email.orEmpty().ifEmpty { stringResource(R.string.app_none) }),
+                        InfoItem(stringResource(R.string.app_acc_registered), me?.registeredAt?.formatGermanTime() ?: stringResource(R.string.app_none)),
+                        InfoItem(stringResource(R.string.app_acc_last_login), me?.lastLoginAt?.formatGermanTime() ?: stringResource(R.string.app_none))
                     )
                 )
             }
@@ -134,9 +138,9 @@ fun AccountView(navController: NavHostController, mainPadding: PaddingValues) {
                 InfoGroup(
                     "DynDNS",
                     listOf(
-                        usageItem("Own Domain", usage?.ownDomains),
-                        usageItem("DynDNS Domains", usage?.dyndnsDomains),
-                        usageItem("DynDNS Update Limit / 24h", usage?.dyndnsUpdates24h)
+                        usageItem(stringResource(R.string.app_acc_own_domain), usage?.ownDomains),
+                        usageItem(stringResource(R.string.app_acc_dyndns_domains), usage?.dyndnsDomains),
+                        usageItem(stringResource(R.string.app_acc_dyndns_updates), usage?.dyndnsUpdates24h)
                     )
                 )
             }
@@ -144,19 +148,19 @@ fun AccountView(navController: NavHostController, mainPadding: PaddingValues) {
                 InfoGroup(
                     "Healthcheck",
                     listOf(
-                        usageItem("Healthchecks", usage?.healthchecks),
-                        usageItem("Healthchecks Updates / 24h", usage?.healthcheckPings24h),
-                        usageItem("SMS Limit / 24h", usage?.sms24h)
+                        usageItem(stringResource(R.string.app_acc_healthchecks), usage?.healthchecks),
+                        usageItem(stringResource(R.string.app_acc_hc_updates), usage?.healthcheckPings24h),
+                        usageItem(stringResource(R.string.app_acc_sms), usage?.sms24h)
                     )
                 )
             }
             item(key = "failover") {
                 InfoGroup(
-                    "Failover",
+                    stringResource(R.string.app_acc_group_failover),
                     listOf(
-                        usageItem("Failover Policies", usage?.failoverPolicies),
-                        usageItem("Failover Monitors", usage?.failoverMonitors),
-                        usageItem("Failover Rules", usage?.failoverRules)
+                        usageItem(stringResource(R.string.app_acc_failover_policies), usage?.failoverPolicies),
+                        usageItem(stringResource(R.string.app_acc_failover_monitors), usage?.failoverMonitors),
+                        usageItem(stringResource(R.string.app_acc_failover_rules), usage?.failoverRules)
                     )
                 )
             }
@@ -164,8 +168,8 @@ fun AccountView(navController: NavHostController, mainPadding: PaddingValues) {
                 InfoGroup(
                     "CDN",
                     listOf(
-                        usageItem("CDN Domains", usage?.cdnDomains),
-                        usageItem("CDN Traffic (GB)", usage?.cdnTrafficGb)
+                        usageItem(stringResource(R.string.app_acc_cdn_domains), usage?.cdnDomains),
+                        usageItem(stringResource(R.string.app_acc_cdn_traffic), usage?.cdnTrafficGb)
                     )
                 )
             }
@@ -174,11 +178,11 @@ fun AccountView(navController: NavHostController, mainPadding: PaddingValues) {
                     "VPN / DNS64",
                     listOf(
                         usageItem(
-                            "VPN Traffic (GB)", usage?.vpnTrafficGb.usageText(),
+                            stringResource(R.string.app_acc_vpn_traffic), usage?.vpnTrafficGb.usageText(),
                             usage?.vpnTrafficGb?.used, usage?.vpnTrafficGb?.limit?.toDouble(),
                             usage?.vpnTrafficGb?.limited == true
                         ),
-                        usageItem("DNS64 Clients", usage?.dns64Clients)
+                        usageItem(stringResource(R.string.app_acc_dns64_clients), usage?.dns64Clients)
                     )
                 )
             }
@@ -188,19 +192,20 @@ fun AccountView(navController: NavHostController, mainPadding: PaddingValues) {
                     "API",
                     listOf(
                         InfoItem(
-                            "API Key",
+                            stringResource(R.string.app_acc_api_key),
                             PreferencesManager.loadString(ctx, "APIKEY").trim(),
                             copyable = true, sensitive = true, monospace = true
                         )
                     )
                 )
             }
+            item(key = "screenshot_hint") { ScreenshotProtectionHint(Modifier.padding(horizontal = 16.dp)) }
         }
     }
 
     if (showLoadingDialog) {
         SpinnerDialog(
-            spinnerText = "Loading..."
+            spinnerText = stringResource(R.string.app_loading)
         )
     }
 
@@ -238,8 +243,8 @@ private fun usageItem(label: String, rawValue: String, used: Double?, limit: Dou
     val severity = usageSeverity(used, limit, reached)
     val palette = chartPalette()
     val status = when (severity) {
-        UsageSeverity.NEAR_LIMIT -> " · Near limit"
-        UsageSeverity.LIMIT_REACHED -> if (rawValue.endsWith(" (limit reached)")) "" else " · Limit reached"
+        UsageSeverity.NEAR_LIMIT -> " · " + stringResource(R.string.app_acc_near_limit)
+        UsageSeverity.LIMIT_REACHED -> if (rawValue.endsWith(stringResource(R.string.app_limit_reached_suffix))) "" else " · " + stringResource(R.string.app_acc_limit_reached)
         UsageSeverity.NORMAL, UsageSeverity.UNKNOWN -> ""
     }
     val color = when (severity) {

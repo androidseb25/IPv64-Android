@@ -16,7 +16,7 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
-import java.util.Locale
+import de.rpicloud.ipv64net.R
 
 /**
  * Fehler der Geräteregistrierung, die nicht von der API stammen (kein Token, Typ fehlt, unbekanntes Format).
@@ -150,9 +150,8 @@ object PushChannelRegistrar {
         // 1. Gerätetoken (SecNtfy)
         val token = SecNtfyHelper.ntfyToken(appContext)?.trim()?.ifEmpty { null }
             ?: throw PushRegistrationException(
-                "Device token unavailable",
-                "This device could not be registered for push notifications (Firebase or the push service is not " +
-                        "reachable). Please check your internet connection and try again later."
+                AppStrings.get(R.string.app_reg_no_token),
+                AppStrings.get(R.string.app_reg_no_token_text)
             )
         val fp = PushSetupStore.fingerprint(token)
 
@@ -162,8 +161,8 @@ object PushChannelRegistrar {
         // 3. Kanaltyp "app"
         val app = appType(Hc2ChannelTypeCache.get(appContext))
             ?: throw PushRegistrationException(
-                "Not supported",
-                "Push notifications to the IPv64 app are not supported by the server yet. You can skip this step."
+                AppStrings.get(R.string.app_reg_unsupported),
+                AppStrings.get(R.string.app_ps_unsupported)
             )
 
         // 4. Token-Schlüssel (Fallback merken)
@@ -178,7 +177,7 @@ object PushChannelRegistrar {
 
         if (adoptChannelId != null) {
             val adopt = apps.firstOrNull { it.id == adoptChannelId }
-                ?: throw PushRegistrationException("Channel not found", "The selected channel no longer exists.")
+                ?: throw PushRegistrationException(AppStrings.get(R.string.app_chs_not_found), AppStrings.get(R.string.app_reg_channel_gone))
             // Token des übernommenen Kanals ist unbekannt (geheim): immer setzen
             return DeviceRegistration.Registered(applyToExisting(appContext, adopt, settings, key, token, true), reused = true)
         }
@@ -209,9 +208,8 @@ object PushChannelRegistrar {
             if (fieldKey.equals(key, ignoreCase = true) || field.required != true) return@forEach
             val defaultValue = field.default
                 ?: throw PushRegistrationException(
-                    "Unknown app channel format",
-                    "The server requires the setting \"${field.label ?: fieldKey}\" for app channels. " +
-                            "Please add this device at ipv64.net."
+                    AppStrings.get(R.string.app_reg_format),
+                    AppStrings.get(R.string.app_reg_format_required, field.label ?: fieldKey)
                 )
             config[fieldKey] = field.toConfigValue(defaultValue)
         }
@@ -232,8 +230,8 @@ object PushChannelRegistrar {
         Hc2ChannelCache.invalidate()
         val createdId = created.id
             ?: throw PushRegistrationException(
-                "Unknown app channel format",
-                "The server did not return the new channel. Please check the channel list before trying again."
+                AppStrings.get(R.string.app_reg_format),
+                AppStrings.get(R.string.app_reg_format_missing)
             )
         // Sofort merken, damit ein späterer Fehler keinen zweiten Kanal erzeugt
         PushSetupStore.setChannel(appContext, createdId, fp)
@@ -262,9 +260,8 @@ object PushChannelRegistrar {
                     }
                 }
                 throw PushRegistrationException(
-                    "Unknown app channel format",
-                    "The server describes app channels in a format this app version does not know. " +
-                            "Please update the app or add this device at ipv64.net."
+                    AppStrings.get(R.string.app_reg_format),
+                    AppStrings.get(R.string.app_reg_format_unknown)
                 )
             }
             return DeviceRegistration.Registered(reloaded, reused = false)
@@ -334,7 +331,7 @@ object PushChannelRegistrar {
         token: String,
         setToken: Boolean
     ): Hc2Channel {
-        val id = channel.id ?: throw PushRegistrationException("Channel not found", "The channel has no ID.")
+        val id = channel.id ?: throw PushRegistrationException(AppStrings.get(R.string.app_chs_not_found), AppStrings.get(R.string.app_reg_no_id))
         val name = settings.name.trim()
         val update = Hc2ChannelUpdate(
             name = name.takeIf { it.isNotEmpty() && it != channel.name },
@@ -384,8 +381,8 @@ object PushChannelRegistrar {
     }
 }
 
-// Sprache neuer Kanäle: Systemsprache, falls Deutsch, sonst Englisch
-fun systemChannelLang(): String = if (Locale.getDefault().language == "de") "de" else "en"
+// Sprache neuer Kanäle: gewählte App-Sprache (sonst Systemsprache), falls Deutsch, sonst Englisch
+fun systemChannelLang(): String = if (AppStrings.locale().language == "de") "de" else "en"
 
 // Wahrheitswert aus Formular-/Standardwert ("true", "1", "yes", "on")
 fun parseChannelBool(raw: String?): Boolean = raw?.trim()?.lowercase() in setOf("true", "1", "yes", "on")

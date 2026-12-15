@@ -32,6 +32,7 @@ import de.rpicloud.ipv64net.models.Tab
 import de.rpicloud.ipv64net.models.Tabs
 import me.zhanghai.compose.preference.ProvidePreferenceLocals
 import me.zhanghai.compose.preference.rememberPreferenceState
+import androidx.compose.ui.res.stringResource
 
 /**
  * Hub "More": Account (Account, API keys, Account links), Nodes, Notifications (Channels, Notification settings),
@@ -48,17 +49,17 @@ fun SettingsView(navController: NavHostController, mainPadding: PaddingValues) {
         val lockScreenEnabled = rememberPreferenceState("LOCKSCREEN_ENABLED", false)
 
         val sections = listOf(
-            HubSection(Tab.account, group = "Account"),
-            HubSection(Tab.api_keys, group = "Account"),
-            HubSection(Tab.account_links, group = "Account"),
-            HubSection(Tab.nodes, subtitle = "Connect a node with its API key", group = "Nodes"),
-            HubSection(Tab.channels, subtitle = "Where notifications are sent", group = "Notifications"),
-            HubSection(Tab.hc2_settings, subtitle = "Quiet hours and batching", group = "Notifications"),
-            HubSection(Tab.threat_lookup, title = "IP lookup & My IP", subtitle = "Your public IP and why an IP is on the blocklist", group = "Security"),
-            HubSection(Tab.password_check, subtitle = "Was a password used in attacks? Stays on your device", group = "Security"),
-            HubSection(Tab.honeypot, subtitle = "Attacks, ports and rankings of the Honeypot64 network", group = "Security"),
-            HubSection(Tab.logs, group = "Tools"),
-            HubSection(Tab.notification_logs, subtitle = "App notification deliveries", group = "Tools")
+            HubSection(Tab.account, group = stringResource(R.string.app_settings_group_account)),
+            HubSection(Tab.api_keys, group = stringResource(R.string.app_settings_group_account)),
+            HubSection(Tab.account_links, group = stringResource(R.string.app_settings_group_account)),
+            HubSection(Tab.nodes, subtitle = stringResource(R.string.app_settings_nodes_sub), group = stringResource(R.string.app_settings_group_nodes)),
+            HubSection(Tab.channels, subtitle = stringResource(R.string.app_settings_channels_sub), group = stringResource(R.string.app_settings_group_notifications)),
+            HubSection(Tab.hc2_settings, subtitle = stringResource(R.string.app_settings_hc2_sub), group = stringResource(R.string.app_settings_group_notifications)),
+            HubSection(Tab.threat_lookup, subtitle = stringResource(R.string.app_settings_lookup_sub), group = stringResource(R.string.app_settings_group_security)),
+            HubSection(Tab.password_check, subtitle = stringResource(R.string.app_settings_pw_sub), group = stringResource(R.string.app_settings_group_security)),
+            HubSection(Tab.honeypot, subtitle = stringResource(R.string.app_settings_honey_sub), group = stringResource(R.string.app_settings_group_security)),
+            HubSection(Tab.logs, group = stringResource(R.string.app_settings_group_tools)),
+            HubSection(Tab.notification_logs, subtitle = stringResource(R.string.app_settings_notiflogs_sub), group = stringResource(R.string.app_settings_group_tools))
         )
 
         HubScreen(
@@ -74,6 +75,7 @@ fun SettingsView(navController: NavHostController, mainPadding: PaddingValues) {
                     onScreenshotProtectionChange = {
                         PreferencesManager.saveBool(ctx, SCREENSHOT_PROTECTION_ENABLED, it)
                     },
+                    onWhatsNew = { navController.navigate(Tabs.getRoute(Tab.whats_new)) { launchSingleTop = true } },
                     onAbout = { navController.navigate(Tabs.getRoute(Tab.about)) { launchSingleTop = true } },
                     onOpen = { url -> ctx.startActivity(Intent(Intent.ACTION_VIEW, url.toUri())) }
                 )
@@ -103,14 +105,15 @@ private fun LazyListScope.appGroup(
     onLockScreenChange: (Boolean) -> Unit,
     screenshotProtectionEnabled: Boolean,
     onScreenshotProtectionChange: (Boolean) -> Unit,
+    onWhatsNew: () -> Unit,
     onAbout: () -> Unit,
     onOpen: (String) -> Unit
 ) {
     item(key = "group_app") {
-        ListGroup(title = "App") {
+        ListGroup(title = stringResource(R.string.app_settings_group_app)) {
             ListRow(
-                title = "Lockscreen",
-                subtitle = if (lockScreenEnabled) "enabled" else "disabled",
+                title = stringResource(R.string.app_settings_lockscreen),
+                subtitle = if (lockScreenEnabled) stringResource(R.string.app_settings_enabled) else stringResource(R.string.app_settings_disabled),
                 icon = R.drawable.fingerprint_24px,
                 centerIcon = true,
                 trailing = { Switch(checked = lockScreenEnabled, onCheckedChange = null) },
@@ -118,8 +121,8 @@ private fun LazyListScope.appGroup(
             )
             GroupDivider(56.dp)
             ListRow(
-                title = "Screenshot protection",
-                subtitle = "Block screenshots and screen recordings on sensitive screens",
+                title = stringResource(R.string.app_settings_screenshot),
+                subtitle = stringResource(R.string.app_settings_screenshot_sub),
                 icon = R.drawable.lock_24px,
                 centerIcon = true,
                 trailing = { Switch(checked = screenshotProtectionEnabled, onCheckedChange = null) },
@@ -130,13 +133,17 @@ private fun LazyListScope.appGroup(
                 )
             )
             GroupDivider(56.dp)
-            ListRow(title = "About", icon = R.drawable.info_24px, centerIcon = true, onClick = onAbout)
+            LanguageRow()
+            GroupDivider(56.dp)
+            ListRow(title = Tabs.getLabel(Tab.whats_new), icon = R.drawable.bolt_24px, centerIcon = true, onClick = onWhatsNew)
+            GroupDivider(56.dp)
+            ListRow(title = Tabs.getLabel(Tab.about), icon = R.drawable.info_24px, centerIcon = true, onClick = onAbout)
             GroupDivider(56.dp)
             ListRow(title = "YouTube", icon = R.drawable.youtube_activity_24px, centerIcon = true, onClick = { onOpen("https://www.youtube.com/c/RaspberryPiCloud") })
             GroupDivider(56.dp)
             ListRow(title = "Discord", icon = R.drawable.discord_24px, centerIcon = true, onClick = { onOpen("https://discord.gg/rpicloud") })
             GroupDivider()
-            ListRow(title = "App version", subtitle = "${BuildConfig.VERSION_NAME} · Build ${BuildConfig.VERSION_CODE}")
+            ListRow(title = stringResource(R.string.app_settings_app_version), subtitle = stringResource(R.string.app_settings_build, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE))
         }
     }
 }
@@ -146,7 +153,7 @@ private fun LazyListScope.logoutGroup(onLogout: () -> Unit) {
         // etwas Abstand, damit Logout nicht an der App-Gruppe klebt
         ListGroup(modifier = Modifier.padding(top = 16.dp)) {
             val error = MaterialTheme.colorScheme.error
-            ListRow(title = "Logout", icon = R.drawable.logout_24px, titleColor = error, iconTint = error, centerIcon = true, onClick = onLogout, showChevron = false)
+            ListRow(title = stringResource(R.string.app_logout), icon = R.drawable.logout_24px, titleColor = error, iconTint = error, centerIcon = true, onClick = onLogout, showChevron = false)
         }
     }
 }

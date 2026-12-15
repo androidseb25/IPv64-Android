@@ -1,5 +1,6 @@
 package de.rpicloud.ipv64net.main.views.monitoring
 
+import androidx.compose.ui.res.stringResource
 import android.content.Context
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
@@ -45,6 +46,7 @@ import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
 import kotlin.time.Instant
 
 // ---------------------------------------------------------------------------------------------
@@ -79,13 +81,13 @@ suspend fun <T> monitoringCall(ctx: Context, block: suspend (IPv64) -> T): T {
 // Zeit
 // ---------------------------------------------------------------------------------------------
 
-private val minuteFormat: DateTimeFormatter = DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm")
+private fun minuteFormat(): DateTimeFormatter = DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT)
 
 private fun Instant.toZoned(): ZonedDateTime =
     java.time.Instant.ofEpochMilli(toEpochMilliseconds()).atZone(ZoneId.systemDefault())
 
-/** Datum und Uhrzeit auf die Minute, in der Zeitzone des Geräts (z. B. "24.12.2026 18:30"). */
-fun Instant.formatMinute(): String = toZoned().format(minuteFormat)
+/** Datum und Uhrzeit auf die Minute, in der Zeitzone des Geräts (lokalisiert). */
+fun Instant.formatMinute(): String = toZoned().format(minuteFormat())
 
 private fun zonedToInstant(date: LocalDate, hour: Int, minute: Int): Instant {
     val z = ZonedDateTime.of(date, LocalTime.of(hour, minute), ZoneId.systemDefault())
@@ -142,17 +144,17 @@ fun DateTimeField(
         readOnly = true,
         enabled = enabled,
         label = { Text(label) },
-        placeholder = { Text("Select date and time") },
+        placeholder = { Text(stringResource(R.string.mon_dt_select)) },
         isError = error != null,
         supportingText = (error ?: supporting)?.let { { Text(it) } },
         trailingIcon = {
             if (clearable && value != null && enabled) {
                 IconButton(onClick = { onValue(null) }) {
-                    Icon(painterResource(R.drawable.close_24px), contentDescription = "Clear")
+                    Icon(painterResource(R.drawable.close_24px), contentDescription = stringResource(R.string.mon_dt_clear))
                 }
             } else {
                 IconButton(onClick = { step = 1 }, enabled = enabled) {
-                    Icon(painterResource(R.drawable.calendar_month_24px), contentDescription = "Select")
+                    Icon(painterResource(R.drawable.calendar_month_24px), contentDescription = stringResource(R.string.mon_dt_select_cd))
                 }
             }
         },
@@ -178,9 +180,9 @@ fun DateTimeField(
                             step = 2
                         }
                     }
-                ) { Text("Next") }
+                ) { Text(stringResource(R.string.mon_dt_next)) }
             },
-            dismissButton = { TextButton(onClick = { step = 0 }) { Text("Cancel") } }
+            dismissButton = { TextButton(onClick = { step = 0 }) { Text(stringResource(R.string.mon_cancel)) } }
         ) {
             DatePicker(state = state)
         }
@@ -199,9 +201,9 @@ fun DateTimeField(
                 TextButton(onClick = {
                     pickedDate?.let { onValue(zonedToInstant(it, timeState.hour, timeState.minute)) }
                     step = 0
-                }) { Text("OK") }
+                }) { Text(stringResource(R.string.mon_ok)) }
             },
-            dismissButton = { TextButton(onClick = { step = 0 }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { step = 0 }) { Text(stringResource(R.string.mon_cancel)) } },
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState())) {
                     TimePicker(state = timeState)
@@ -250,7 +252,7 @@ fun TimeOfDayField(
         label = { Text(label) },
         trailingIcon = {
             IconButton(onClick = { open = true }, enabled = enabled) {
-                Icon(painterResource(R.drawable.schedule_24px), contentDescription = "Select")
+                Icon(painterResource(R.drawable.schedule_24px), contentDescription = stringResource(R.string.mon_dt_select_cd))
             }
         },
         interactionSource = interaction,
@@ -270,9 +272,9 @@ fun TimeOfDayField(
                 TextButton(onClick = {
                     onValue("%02d:%02d".format(state.hour, state.minute))
                     open = false
-                }) { Text("OK") }
+                }) { Text(stringResource(R.string.mon_ok)) }
             },
-            dismissButton = { TextButton(onClick = { open = false }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { open = false }) { Text(stringResource(R.string.mon_cancel)) } },
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState())) {
                     TimePicker(state = state)

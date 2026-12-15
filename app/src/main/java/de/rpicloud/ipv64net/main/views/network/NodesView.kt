@@ -1,5 +1,6 @@
 package de.rpicloud.ipv64net.main.views.network
 
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -25,7 +26,9 @@ import androidx.navigation.NavHostController
 import de.rpicloud.ipv64net.R
 import de.rpicloud.ipv64net.helper.Hc2AccountCache
 import de.rpicloud.ipv64net.helper.IPv64Client
+import de.rpicloud.ipv64net.helper.NODE_DIRECT_SETUP_SHOWN
 import de.rpicloud.ipv64net.helper.NavKeys
+import de.rpicloud.ipv64net.helper.PreferencesManager
 import de.rpicloud.ipv64net.helper.ipv64Retrying
 import de.rpicloud.ipv64net.helper.navigateWithArgs
 import de.rpicloud.ipv64net.helper.pollUntil
@@ -33,6 +36,8 @@ import de.rpicloud.ipv64net.helper.toError
 import de.rpicloud.ipv64net.main.views.common.EmptyState
 import de.rpicloud.ipv64net.main.views.common.GroupDivider
 import de.rpicloud.ipv64net.main.views.common.ListGroup
+import de.rpicloud.ipv64net.main.views.common.ListRow
+import androidx.compose.ui.res.pluralStringResource
 import de.rpicloud.ipv64net.main.views.common.NotAvailableView
 import de.rpicloud.ipv64net.main.views.common.RefreshableList
 import de.rpicloud.ipv64net.main.views.common.RequestStateHost
@@ -64,9 +69,12 @@ fun NodesView(navController: NavHostController, mainPadding: PaddingValues) {
     var refreshing by remember { mutableStateOf(false) }
     var showLink by remember { mutableStateOf(false) }
     var showAdd by remember { mutableStateOf(false) }
-    var showDirect by remember { mutableStateOf(false) }
+    var showSetup by remember { mutableStateOf(false) }
     // Direkt verbundene Nodes (LocalNodeStore) dieses Accounts; bei jeder Rückkehr neu gelesen
-    var directIds by remember { mutableStateOf(emptyList<String>()) }
+    // Sofort lesen, nicht erst bei ON_RESUME: sonst sieht das einmalige Angebot unten eine leere Liste
+    var directIds by remember { mutableStateOf(LocalNodeStore.list(ctx, User.current?.id?.toString().orEmpty())) }
+    // Erst nach einem erfolgreichen Laden (nicht aus dem Cache) wird die Einrichtung angeboten, wie unter iOS
+    var loadedOk by remember { mutableStateOf(false) }
     val directVersions = ConnectedNodes.versions
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         directIds = LocalNodeStore.list(ctx, User.current?.id?.toString().orEmpty())
@@ -81,12 +89,13 @@ fun NodesView(navController: NavHostController, mainPadding: PaddingValues) {
         req.notAvailable = null
         req.launch(
             scope,
-            spinner = if (pull || nodes != null) null else "Loading...",
+            spinner = if (pull || nodes != null) null else ctx.getString(R.string.net_loading),
             retry = { load(true) },
             planGate = true,
             onFinally = { refreshing = false }
         ) {
             nodes = NodeListCache.get(ctx, force) { it.nodes.list() }
+            loadedOk = true
         }
     }
 
@@ -108,8 +117,8 @@ fun NodesView(navController: NavHostController, mainPadding: PaddingValues) {
             Hc2AccountCache.invalidate()
             if (found == null) {
                 req.message(
-                    "Node not visible yet",
-                    "The node has not fetched its token yet. Make sure it is online and has internet access, then pull down to refresh."
+                    ctx.getString(R.string.net_nodes_not_visible),
+                    ctx.getString(R.string.net_nodes_not_visible_msg)
                 )
             }
         }
@@ -135,7 +144,7 @@ fun NodesView(navController: NavHostController, mainPadding: PaddingValues) {
                 IPv64Client.get(ctx).nodes.link(LinkNodeRequest(code = code, location = location, remoteMgmt = mgmt))
             }
             if (result.accepted == false) {
-                linkError = result.detail?.takeIf { it.isNotBlank() } ?: "The code was not accepted."
+                linkError = result.detail?.takeIf { it.isNotBlank() } ?: ctx.getString(R.string.net_nodes_code_rejected)
                 return@launch
             }
             showLink = false
@@ -147,13 +156,26 @@ fun NodesView(navController: NavHostController, mainPadding: PaddingValues) {
 
     LaunchedEffect(Unit) { load() }
 
+    // Cloud-Nodes ohne lokal gespeicherten Zugang (erst nach dem Laden bekannt)
+    val unconnected = nodes.orEmpty().count { it.nodeId !in directIds }
+    // Einmalig anbieten: Cloud-Nodes ohne direkten Zugang oder noch gar keine Nodes (ohne Fehler/Plan-Sperre)
+    LaunchedEffect(nodes, loadedOk, directIds, req.notAvailable) {
+        val list = nodes ?: return@LaunchedEffect
+        if (!loadedOk || req.notAvailable != null) return@LaunchedEffect
+        if (PreferencesManager.loadBool(ctx, NODE_DIRECT_SETUP_SHOWN) || showAdd || showLink || showSetup || waiting) return@LaunchedEffect
+        if (list.any { it.nodeId !in directIds } || (list.isEmpty() && directIds.isEmpty())) {
+            PreferencesManager.saveBool(ctx, NODE_DIRECT_SETUP_SHOWN, true)
+            showSetup = true
+        }
+    }
+
     ScreenScaffold(
         title = Tabs.getLabel(Tab.nodes),
         navController = navController,
         mainPadding = mainPadding,
         fab = {
             FloatingActionButton(onClick = { showAdd = true }) {
-                Icon(painter = painterResource(R.drawable.add_24px), contentDescription = "Add node")
+                Icon(painter = painterResource(R.drawable.add_24px), contentDescription = stringResource(R.string.net_nodes_add_cd))
             }
         }
     ) {
@@ -163,7 +185,7 @@ fun NodesView(navController: NavHostController, mainPadding: PaddingValues) {
         val cloudIds = list.mapNotNull { it.nodeId }.toSet()
         val direct = directIds.filter { it !in cloudIds }
         if (unavailable != null && direct.isEmpty()) {
-            NotAvailableView("Nodes", unavailable)
+            NotAvailableView(stringResource(R.string.net_nodes), unavailable)
         } else {
             RefreshableList(
                 refreshing = refreshing,
@@ -177,10 +199,10 @@ fun NodesView(navController: NavHostController, mainPadding: PaddingValues) {
                                 modifier = Modifier.padding(16.dp),
                                 verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                Text("Waiting for the node", style = MaterialTheme.typography.titleMedium)
+                                Text(stringResource(R.string.net_nodes_waiting), style = MaterialTheme.typography.titleMedium)
                                 LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                                 Text(
-                                    "The node fetches its token itself. This usually takes less than a minute.",
+                                    stringResource(R.string.net_nodes_waiting_msg),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -188,9 +210,21 @@ fun NodesView(navController: NavHostController, mainPadding: PaddingValues) {
                         }
                     }
                 }
+                if (unconnected > 0) {
+                    item(key = "connect_directly") {
+                        ListGroup {
+                            ListRow(
+                                title = stringResource(R.string.net_loc_connect_directly),
+                                subtitle = pluralStringResource(R.plurals.net_direct_unconnected, unconnected, unconnected),
+                                icon = R.drawable.key_24px,
+                                onClick = { showSetup = true }
+                            )
+                        }
+                    }
+                }
                 if (nodes != null && list.isEmpty() && direct.isEmpty()) {
                     item(key = "empty_state") {
-                        EmptyState("No nodes yet. Tap + to link a node with the code your Node64 shows under \"ipv64 link\", or connect to one directly.")
+                        EmptyState(stringResource(R.string.net_nodes_empty))
                     }
                 } else if (list.isNotEmpty() || direct.isNotEmpty()) {
                     item(key = "nodes") {
@@ -225,7 +259,7 @@ fun NodesView(navController: NavHostController, mainPadding: PaddingValues) {
             },
             onDirect = {
                 showAdd = false
-                showDirect = true
+                showSetup = true
             },
             onDismiss = { showAdd = false }
         )
@@ -240,8 +274,9 @@ fun NodesView(navController: NavHostController, mainPadding: PaddingValues) {
         )
     }
 
-    if (showDirect) NodeLocalSheet(null, onDismiss = { showDirect = false }, onSaved = { newId ->
-        showDirect = false
+    if (showSetup) NodeDirectSetupSheet(onDismiss = { showSetup = false }, onSaved = { newId ->
+        showSetup = false
+        ConnectedNodes.refresh(ctx)
         navController.navigateWithArgs(Tab.node_details, NavKeys.SELECTED_NODE_ID to newId)
     })
 

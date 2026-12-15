@@ -1,5 +1,6 @@
 package de.rpicloud.ipv64net.main.views.common
 
+import androidx.compose.ui.res.stringResource
 import android.view.WindowManager
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.layout.Arrangement
@@ -170,7 +171,7 @@ fun ScreenScaffold(
                                 navController.popBackStack()
                             }
                         }) {
-                            Icon(painter = painterResource(id = R.drawable.arrow_back_24px), contentDescription = "Back")
+                            Icon(painter = painterResource(id = R.drawable.arrow_back_24px), contentDescription = stringResource(R.string.mon_c_back))
                         }
                     }
                 },
@@ -283,7 +284,7 @@ class RequestState internal constructor(
      */
     fun launch(
         scope: CoroutineScope,
-        spinner: String? = "Loading...",
+        spinner: String? = DEFAULT_SPINNER,
         retry: (() -> Unit)? = null,
         planGate: Boolean = false,
         context: IPv64Context = IPv64Context.Other,
@@ -329,6 +330,9 @@ class RequestState internal constructor(
     }
 }
 
+/** Standardtext des Spinners; wird beim Anzeigen durch die lokalisierte Fassung ersetzt (Schlüsselwert, nicht übersetzen). */
+const val DEFAULT_SPINNER = "Loading..."
+
 /** Neuer [RequestState] für den aktuellen Screen. */
 @Composable
 fun rememberRequestState(): RequestState = remember { RequestState(ChannelDialogState()) }
@@ -336,7 +340,7 @@ fun rememberRequestState(): RequestState = remember { RequestState(ChannelDialog
 /** Zeigt Spinner und Dialoge des [RequestState]; einmal pro Screen (außerhalb des Scaffold-Inhalts) aufrufen. */
 @Composable
 fun RequestStateHost(state: RequestState) {
-    state.spinnerText?.let { SpinnerDialog(spinnerText = it) }
+    state.spinnerText?.let { SpinnerDialog(spinnerText = if (it == DEFAULT_SPINNER) stringResource(R.string.mon_loading) else it) }
     ChannelDialogHost(state.dialogs)
 }
 
@@ -480,7 +484,7 @@ fun ExpandableGroupRow(
                 trailing?.invoke()
                 Icon(
                     painter = painterResource(if (expanded) R.drawable.expand_less_24px else R.drawable.expand_more_24px),
-                    contentDescription = if (expanded) "Collapse" else "Expand"
+                    contentDescription = stringResource(if (expanded) R.string.mon_c_collapse else R.string.mon_c_expand)
                 )
             }
         },
@@ -609,7 +613,7 @@ fun SearchField(
     isError: Boolean = false,
     supportingText: String? = null,
     keyboardType: KeyboardType = KeyboardType.Text,
-    submitContentDescription: String = "Search"
+    submitContentDescription: String = stringResource(R.string.mon_c_search)
 ) {
     OutlinedTextField(
         value = value,
@@ -624,7 +628,7 @@ fun SearchField(
             })
             value.isNotBlank() -> ({
                 IconButton(onClick = { onValueChange("") }) {
-                    Icon(painterResource(R.drawable.close_24px), contentDescription = "Clear")
+                    Icon(painterResource(R.drawable.close_24px), contentDescription = stringResource(R.string.mon_c_clear))
                 }
             })
             else -> null
@@ -717,13 +721,13 @@ fun InfoRow(
             IconButton(onClick = { revealed = !revealed }) {
                 Icon(
                     painter = painterResource(id = if (revealed) R.drawable.visibility_off_24px else R.drawable.visibility_24px),
-                    contentDescription = if (revealed) "Hide" else "Show"
+                    contentDescription = stringResource(if (revealed) R.string.mon_c_hide else R.string.mon_c_show)
                 )
             }
         }
         if (text != null && copyable) {
             IconButton(onClick = { copyText(ctx, label, text, sensitive) }) {
-                Icon(painter = painterResource(id = R.drawable.content_copy_24px), contentDescription = "Copy $label")
+                Icon(painter = painterResource(id = R.drawable.content_copy_24px), contentDescription = stringResource(R.string.mon_c_copy_label, label))
             }
         }
     }
@@ -922,7 +926,7 @@ fun NotAvailableView(feature: String, reason: String? = null, modifier: Modifier
             tint = MaterialTheme.colorScheme.onSurfaceVariant
         )
         Text(
-            "$feature is not available on your plan",
+            stringResource(R.string.mon_c_not_avail, feature),
             style = MaterialTheme.typography.titleMedium,
             textAlign = TextAlign.Center
         )
@@ -934,7 +938,7 @@ fun NotAvailableView(feature: String, reason: String? = null, modifier: Modifier
                 textAlign = TextAlign.Center
             )
         }
-        Button(onClick = { openUrl(ctx, IPV64_PLANS_URL) }) { Text("View plans") }
+        Button(onClick = { openUrl(ctx, IPV64_PLANS_URL) }) { Text(stringResource(R.string.mon_c_plans)) }
     }
 }
 
@@ -993,7 +997,7 @@ fun ActionSheet(
 fun ConfirmDialog(
     title: String,
     text: String,
-    confirmLabel: String = "Confirm",
+    confirmLabel: String = stringResource(R.string.mon_c_confirm),
     destructive: Boolean = false,
     requireTyping: String? = null,
     onConfirm: () -> Unit,
@@ -1014,7 +1018,7 @@ fun ConfirmDialog(
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(text)
                 if (requireTyping != null) {
-                    Text("Type \"$requireTyping\" to confirm.", style = MaterialTheme.typography.bodySmall)
+                    Text(stringResource(R.string.mon_c_type, requireTyping), style = MaterialTheme.typography.bodySmall)
                     OutlinedTextField(
                         value = typed,
                         onValueChange = { typed = it },
@@ -1033,7 +1037,7 @@ fun ConfirmDialog(
                 )
             }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.mon_cancel)) } }
     )
 }
 
@@ -1069,15 +1073,16 @@ fun SecretOnceDialog(title: String, secret: String, warning: String, onDone: () 
                 }
                 OutlinedButton(onClick = { copyText(ctx, title, secret, sensitive = true) }) {
                     Icon(painterResource(R.drawable.content_copy_24px), null, Modifier.size(18.dp))
-                    Text(" Copy")
+                    Text(" " + stringResource(R.string.mon_c_copy))
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(checked = stored, onCheckedChange = { stored = it })
-                    Text("I have stored it", style = MaterialTheme.typography.bodyMedium)
+                    Text(stringResource(R.string.mon_c_stored), style = MaterialTheme.typography.bodyMedium)
                 }
+                ScreenshotProtectionHint()
             }
         },
-        confirmButton = { TextButton(onClick = onDone, enabled = stored) { Text("Done") } },
+        confirmButton = { TextButton(onClick = onDone, enabled = stored) { Text(stringResource(R.string.mon_c_done)) } },
         properties = DialogProperties(
             dismissOnBackPress = false,
             dismissOnClickOutside = false,
@@ -1099,6 +1104,19 @@ fun SecureWindowEffect() {
             SecureWindowCounter.acquire(window)
             onDispose { SecureWindowCounter.release(window) }
         }
+    }
+}
+
+/** Hinweis für geschützte Screens/Dialoge: warum Screenshots schwarz bleiben und wo man das abschaltet. */
+@Composable
+fun ScreenshotProtectionHint(modifier: Modifier = Modifier) {
+    if (rememberScreenshotProtectionEnabled()) {
+        Text(
+            stringResource(R.string.mon_c_screenshots),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = modifier
+        )
     }
 }
 

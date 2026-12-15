@@ -14,7 +14,10 @@ import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
@@ -36,7 +39,12 @@ internal val CloudCdnCache = TimedCache<CloudCdnOverview>(30_000)
 
 internal data class CloudCdnOverview(val quota: CDNOnlineQuota?, val hosts: List<CloudCdnHost>)
 
-internal data class CloudCdnHost(val fqdn: String, val mode: Int?, val status: String?, val paused: Boolean)
+// Mode 3 (ohne Node64): Ziel, Monatsverkehr (Bytes), Edge-Namen und Problemtext sind optional
+internal data class CloudCdnHost(
+    val fqdn: String, val mode: Int?, val status: String?, val paused: Boolean,
+    val wildcard: Boolean = false, val target: String? = null, val port: Int? = null,
+    val bytesIn: Long? = null, val bytesOut: Long? = null, val edges: List<String> = emptyList(), val problem: String? = null
+)
 
 internal data class CloudCdnInput(val fqdn: String, val target: String, val scheme: String, val port: Int?)
 
@@ -74,7 +82,14 @@ private fun JsonObject.toCloudCdnHost(): CloudCdnHost = CloudCdnHost(
     fqdn = requireNotNull(this["fqdn"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }),
     mode = get("mode")?.jsonPrimitive?.intOrNull,
     status = get("status")?.jsonPrimitive?.contentOrNull,
-    paused = get("paused")?.jsonPrimitive?.booleanOrNull == true
+    paused = get("paused")?.jsonPrimitive?.booleanOrNull == true,
+    wildcard = get("wildcard")?.jsonPrimitive?.booleanOrNull == true,
+    target = (get("target") as? JsonObject)?.get("target")?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() },
+    port = (get("target") as? JsonObject)?.get("port")?.jsonPrimitive?.intOrNull,
+    bytesIn = (get("traffic_month") as? JsonObject)?.get("bytes_in")?.jsonPrimitive?.longOrNull,
+    bytesOut = (get("traffic_month") as? JsonObject)?.get("bytes_out")?.jsonPrimitive?.longOrNull,
+    edges = (get("edges") as? JsonArray).orEmpty().mapNotNull { ((it as? JsonObject)?.get("name") as? JsonPrimitive)?.contentOrNull?.takeIf { n -> n.isNotBlank() } },
+    problem = listOf("blocked_reason", "error").firstNotNullOfOrNull { k -> (get(k) as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotBlank() } }
 )
 
 private inline fun <T> decodeCdn(block: () -> T): T = try {

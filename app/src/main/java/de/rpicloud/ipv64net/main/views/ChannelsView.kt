@@ -71,6 +71,8 @@ import de.sr.ipv64.model.Hc2Channel
 import de.sr.ipv64.model.Hc2ChannelType
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import androidx.compose.ui.res.stringResource
+import de.rpicloud.ipv64net.helper.AppStrings
 
 /**
  * Benachrichtigungs-Tab: hc2-Kanäle, Karte "Dieses Gerät", Hinweis bei deaktivierten Benachrichtigungen.
@@ -124,7 +126,7 @@ fun ChannelsView(navController: NavHostController, mainPadding: PaddingValues) {
             if (force) reloadQueued = true
             return
         }
-        spinnerText = "Loading..."
+        spinnerText = AppStrings.get(R.string.app_loading)
         loadJob = scope.launch {
             try {
                 var nextForce = force
@@ -144,7 +146,7 @@ fun ChannelsView(navController: NavHostController, mainPadding: PaddingValues) {
 
     fun sendTest(channel: Hc2Channel) {
         val id = channel.id ?: return
-        spinnerText = "Sending test..."
+        spinnerText = AppStrings.get(R.string.app_sending_test)
         scope.launch {
             try {
                 val result = ipv64Retrying { IPv64Client.get(ctx).hc2.channels.test(id) }
@@ -175,14 +177,14 @@ fun ChannelsView(navController: NavHostController, mainPadding: PaddingValues) {
                     // Kein Tab mehr: Zurück-Pfeil nur, wenn es einen vorherigen Screen gibt (z. B. Monitoring-Hub)
                     if (canGoBack) {
                         IconButton(onClick = { navController.popBackStack() }) {
-                            Icon(painter = painterResource(id = R.drawable.arrow_back_24px), contentDescription = "Back")
+                            Icon(painter = painterResource(id = R.drawable.arrow_back_24px), contentDescription = stringResource(R.string.app_back))
                         }
                     }
                 },
                 title = { Text(Tabs.getLabel(Tab.channels)) },
                 actions = {
                     IconButton(onClick = { load(force = true) }) {
-                        Icon(painter = painterResource(id = R.drawable.refresh_24px), contentDescription = "Refresh")
+                        Icon(painter = painterResource(id = R.drawable.refresh_24px), contentDescription = stringResource(R.string.app_refresh))
                     }
                 },
                 modifier = Modifier.statusBarsPadding()
@@ -195,7 +197,7 @@ fun ChannelsView(navController: NavHostController, mainPadding: PaddingValues) {
                 exit = fadeOut() + scaleOut()
             ) {
                 FloatingActionButton(onClick = { navController.navigate(Tabs.getRoute(Tab.channel_new)) }) {
-                    Icon(painter = painterResource(id = R.drawable.add_24px), contentDescription = "Add channel")
+                    Icon(painter = painterResource(id = R.drawable.add_24px), contentDescription = stringResource(R.string.app_ch_add))
                 }
             }
         },
@@ -234,7 +236,7 @@ fun ChannelsView(navController: NavHostController, mainPadding: PaddingValues) {
                     if (channels.none { it.default == true }) {
                         item(key = "no-default") {
                             Text(
-                                "No default channel set. Checks without explicit channels notify default channels.",
+                                stringResource(R.string.app_ch_no_default),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.padding(horizontal = 4.dp)
@@ -242,10 +244,10 @@ fun ChannelsView(navController: NavHostController, mainPadding: PaddingValues) {
                         }
                     }
                     if (channels.isEmpty()) {
-                        item(key = "empty") { EmptyState("No channels yet. Tap + to add one.") }
+                        item(key = "empty") { EmptyState(stringResource(R.string.app_ch_empty)) }
                     } else {
                         item(key = "channels") {
-                            ListGroup("Channels") {
+                            ListGroup(stringResource(R.string.app_tab_channels)) {
                                 channels.forEachIndexed { index, ch ->
                                     if (index > 0) GroupDivider(inset = 56.dp)
                                     ChannelItemView(
@@ -292,26 +294,26 @@ private fun ThisDeviceGroup(
     onOpen: () -> Unit,
     onTest: () -> Unit
 ) {
-    ListGroup("This device") {
+    ListGroup(stringResource(R.string.app_ch_this_device)) {
         if (channel == null) {
             ListRow(
-                title = "Push notifications",
-                subtitle = "Receive healthcheck alerts as push notifications on this device.",
+                title = stringResource(R.string.app_tab_push_setup),
+                subtitle = stringResource(R.string.app_ch_push_sub),
                 icon = R.drawable.mobile_24px,
                 subtitleMaxLines = 3
             )
             Button(onClick = onSetup, modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp)) {
-                Text("Set up push notifications")
+                Text(stringResource(R.string.app_ch_setup_push))
             }
         } else {
             val disabled = channel.enabled == false
             ListRow(
                 title = channel.displayName,
-                subtitle = "This device",
+                subtitle = stringResource(R.string.app_ch_this_device),
                 icon = R.drawable.mobile_24px,
                 trailing = {
                     StatusChip(
-                        if (disabled) "Disabled" else "Enabled",
+                        if (disabled) stringResource(R.string.app_ch_disabled) else stringResource(R.string.app_ch_enabled),
                         colorResource(if (disabled) R.color.ipv64_gray else R.color.ipv64_teal)
                     )
                 },
@@ -323,7 +325,7 @@ private fun ThisDeviceGroup(
                     contentDescription = null,
                     modifier = Modifier.size(18.dp)
                 )
-                Text("Send test", modifier = Modifier.padding(start = 8.dp))
+                Text(stringResource(R.string.app_send_test), modifier = Modifier.padding(start = 8.dp))
             }
         }
     }
@@ -348,7 +350,7 @@ private fun NotificationsDisabledCard(permission: NotificationPermissionState) {
             )
             Column(modifier = Modifier.padding(start = 12.dp)) {
                 Text(
-                    "Notifications are disabled",
+                    stringResource(R.string.app_notif_disabled),
                     style = MaterialTheme.typography.titleSmall
                 )
                 Spacer(modifier = Modifier.height(4.dp))

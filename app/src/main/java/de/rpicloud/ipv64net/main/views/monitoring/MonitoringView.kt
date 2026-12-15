@@ -1,5 +1,7 @@
 package de.rpicloud.ipv64net.main.views.monitoring
 
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.pluralStringResource
 import de.rpicloud.ipv64net.main.views.common.GroupDivider
 import de.rpicloud.ipv64net.main.views.common.ListGroup
 import androidx.compose.foundation.layout.Arrangement
@@ -89,7 +91,7 @@ fun MonitoringView(navController: NavHostController, mainPadding: PaddingValues)
         req.launch(
             scope,
             // Spinner nur, wenn noch nichts angezeigt werden kann
-            spinner = if (pull || checks != null) null else "Loading...",
+            spinner = if (pull || checks != null) null else ctx.getString(R.string.mon_loading),
             retry = { load(true) },
             onError = {
                 // Plan ohne Healthchecks 2.0: Hub bleibt nutzbar, nur ein Hinweis statt Fehlerdialog
@@ -126,17 +128,17 @@ fun MonitoringView(navController: NavHostController, mainPadding: PaddingValues)
         refreshing = refreshing,
         onRefresh = { load(force = true, pull = true) },
         sections = listOf(
-            HubSection(Tab.healthcheck, subtitle = "Checks, states and details", badge = list?.size?.toString(), group = "Checks"),
+            HubSection(Tab.healthcheck, subtitle = stringResource(R.string.mon_h_checks_sub), badge = list?.size?.toString(), group = stringResource(R.string.mon_h_g_checks)),
             HubSection(
-                Tab.hc2_activity, subtitle = "Incidents and events",
-                badge = openIncidents.takeIf { it > 0 }?.let { "$openIncidentsText open" }, group = "Checks"
+                Tab.hc2_activity, subtitle = stringResource(R.string.mon_h_activity_sub),
+                badge = openIncidents.takeIf { it > 0 }?.let { stringResource(R.string.mon_h_open, openIncidentsText) }, group = stringResource(R.string.mon_h_g_checks)
             ),
-            HubSection(Tab.maintenance, subtitle = "Pause alerts during planned work", group = "Checks"),
-            HubSection(Tab.channels, subtitle = "Where notifications are sent", group = "Alerts"),
-            HubSection(Tab.hc2_settings, subtitle = "Quiet hours and batching", group = "Alerts"),
-            HubSection(Tab.status_pages, subtitle = "Public pages for your checks", group = "Publishing & failover"),
-            HubSection(Tab.failover, subtitle = "Switch DNS records on failure", group = "Publishing & failover"),
-            HubSection(Tab.offline_pages, subtitle = "Fallback pages for your domains", group = "Publishing & failover")
+            HubSection(Tab.maintenance, subtitle = stringResource(R.string.mon_h_maint_sub), group = stringResource(R.string.mon_h_g_checks)),
+            HubSection(Tab.channels, subtitle = stringResource(R.string.mon_h_channels_sub), group = stringResource(R.string.mon_h_g_alerts)),
+            HubSection(Tab.hc2_settings, subtitle = stringResource(R.string.mon_h_settings_sub), group = stringResource(R.string.mon_h_g_alerts)),
+            HubSection(Tab.status_pages, subtitle = stringResource(R.string.mon_h_pages_sub), group = stringResource(R.string.mon_h_g_pub)),
+            HubSection(Tab.failover, subtitle = stringResource(R.string.mon_h_failover_sub), group = stringResource(R.string.mon_h_g_pub)),
+            HubSection(Tab.offline_pages, subtitle = stringResource(R.string.mon_h_offline_sub), group = stringResource(R.string.mon_h_g_pub))
         ),
         footer = {
             account?.let { acc ->
@@ -144,11 +146,11 @@ fun MonitoringView(navController: NavHostController, mainPadding: PaddingValues)
                     // Dezente Plan-/Nutzungsinfo am Ende, keine Karte
                     Text(
                         listOfNotNull(
-                            "Plan: " + acc.plan.orEmpty().ifBlank { "–" },
-                            acc.checks?.let { "$it check(s)" },
-                            "Online points ${acc.onlineMeasuringPoints.text()}",
-                            acc.nodes?.let { "Nodes ${it.online ?: 0} / ${it.total ?: 0} online" },
-                            acc.checksPerDay?.let { "Daily measurements ${it.text()}" }
+                            stringResource(R.string.mon_h_plan, acc.plan.orEmpty().ifBlank { "–" }),
+                            acc.checks?.let { pluralStringResource(R.plurals.mon_sp_checks, it, it) },
+                            stringResource(R.string.mon_h_online_points, acc.onlineMeasuringPoints.text()),
+                            acc.nodes?.let { stringResource(R.string.mon_h_nodes, it.online ?: 0, it.total ?: 0) },
+                            acc.checksPerDay?.let { stringResource(R.string.mon_h_daily, it.text()) }
                         ).joinToString(" · "),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -185,13 +187,13 @@ fun MonitoringView(navController: NavHostController, mainPadding: PaddingValues)
                             Icon(painterResource(R.drawable.warning_24px), contentDescription = null)
                             Column(Modifier.weight(1f)) {
                                 Text(
-                                    if (openIncidents == 1) "1 open incident" else "$openIncidentsText open incidents",
+                                    if (openIncidents == 1) stringResource(R.string.mon_h_one_inc) else stringResource(R.string.mon_h_n_inc, openIncidentsText),
                                     style = MaterialTheme.typography.titleSmall
                                 )
                                 incidents?.firstOrNull()?.let { first ->
                                     first.name?.takeIf { it.isNotBlank() }?.let {
                                         Text(
-                                            if (openIncidents > 1) "$it and ${openIncidents - 1}${if (openIncidents >= OPEN_INCIDENT_LIMIT) "+" else ""} more" else it,
+                                            if (openIncidents > 1) stringResource(R.string.mon_h_and_more, it, "${openIncidents - 1}${if (openIncidents >= OPEN_INCIDENT_LIMIT) "+" else ""}") else it,
                                             style = MaterialTheme.typography.bodySmall
                                         )
                                     }
@@ -214,7 +216,7 @@ fun MonitoringView(navController: NavHostController, mainPadding: PaddingValues)
                 }
             }
             if (failing.isNotEmpty()) {
-                item(key = "failing_header") { SectionHeader("Needs attention") }
+                item(key = "failing_header") { SectionHeader(stringResource(R.string.mon_h_attention)) }
                 // Auf MAX_FAILING begrenzt, daher eine Gruppe in einem Item (der Hub-Screen hat Item-Abstand)
                 item(key = "failing") {
                     ListGroup {
@@ -233,7 +235,7 @@ fun MonitoringView(navController: NavHostController, mainPadding: PaddingValues)
                         TextButton(
                             onClick = { navController.navigate(Tabs.getRoute(Tab.healthcheck)) },
                             modifier = Modifier.fillMaxWidth()
-                        ) { Text("Show all ${failing.size} problems") }
+                        ) { Text(stringResource(R.string.mon_h_show_all, failing.size)) }
                     }
                 }
             }

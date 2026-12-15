@@ -1,5 +1,6 @@
 package de.rpicloud.ipv64net.main.views.network
 
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -63,7 +64,7 @@ fun NodeDnsRecordsView(navController: NavHostController, mainPadding: PaddingVal
         if (pull) refreshing = true
         req.launch(
             scope,
-            spinner = if (pull || records != null) null else "Loading...",
+            spinner = if (pull || records != null) null else ctx.getString(R.string.net_loading),
             onFinally = { refreshing = false },
             onError = { e -> localNodeError(e).let { req.message(it.first, it.second) }; true }
         ) { records = localNodeClient(url, key).dns64.records.list() }
@@ -74,7 +75,7 @@ fun NodeDnsRecordsView(navController: NavHostController, mainPadding: PaddingVal
         val (url, key) = config ?: return
         req.launch(
             scope,
-            spinner = "Updating...",
+            spinner = ctx.getString(R.string.net_dns_updating),
             onError = { e -> localNodeError(e).let { req.message(it.first, it.second) }; true }
         ) {
             val api = localNodeClient(url, key).dns64.records
@@ -94,15 +95,15 @@ fun NodeDnsRecordsView(navController: NavHostController, mainPadding: PaddingVal
         mainPadding = mainPadding,
         fab = {
             if (config != null) FloatingActionButton(onClick = { editing = null; showForm = true }) {
-                Icon(painterResource(R.drawable.add_24px), contentDescription = "Add record")
+                Icon(painterResource(R.drawable.add_24px), contentDescription = stringResource(R.string.net_rec_add_cd))
             }
         }
     ) {
         val list = records
         when {
-            config == null -> EmptyState("No direct connection to this node.")
+            config == null -> EmptyState(stringResource(R.string.net_no_direct))
             list == null -> Unit
-            list.isEmpty() -> EmptyState("No local DNS records yet.")
+            list.isEmpty() -> EmptyState(stringResource(R.string.net_rec_none))
             else -> RefreshableList(refreshing = refreshing, onRefresh = { load(pull = true) }, contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 88.dp)) {
                 item {
                     ListGroup {
@@ -140,9 +141,9 @@ fun NodeDnsRecordsView(navController: NavHostController, mainPadding: PaddingVal
     }
     deleting?.let { r ->
         ConfirmDialog(
-            title = "Delete record",
-            text = "Delete ${r.name} (${r.type})?",
-            confirmLabel = "Delete",
+            title = stringResource(R.string.net_rec_delete),
+            text = stringResource(R.string.net_rec_delete_q, r.name.orEmpty(), r.type.orEmpty()),
+            confirmLabel = stringResource(R.string.net_delete),
             destructive = true,
             onConfirm = { deleting = null; r.id?.let { rid -> act { it.delete(rid) } } },
             onDismiss = { deleting = null }
@@ -160,9 +161,9 @@ private fun RecordForm(record: DNS64Record?, onSave: (Long?, DNS64RecordRequest)
     var comment by remember { mutableStateOf(record?.comment.orEmpty()) }
     val valid = name.isNotBlank() && value.isNotBlank() && (ttl.isEmpty() || ttl.toIntOrNull() != null)
     ActionSheet(
-        title = if (record == null) "New record" else "Edit record",
+        title = if (record == null) stringResource(R.string.net_rec_new) else stringResource(R.string.net_rec_edit),
         onDismiss = onDismiss,
-        confirmLabel = "Save",
+        confirmLabel = stringResource(R.string.net_save),
         confirmEnabled = valid,
         onConfirm = {
             onSave(record?.id, DNS64RecordRequest(
@@ -172,13 +173,13 @@ private fun RecordForm(record: DNS64Record?, onSave: (Long?, DNS64RecordRequest)
             ))
         }
     ) {
-        OutlinedTextField(name, { name = it }, label = { Text("Name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(name, { name = it }, label = { Text(stringResource(R.string.net_name)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
         FilterChipRow(DNS64RecordType.entries, type, { it.value }, { type = it })
-        OutlinedTextField(value, { value = it }, label = { Text("Value") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(ttl, { ttl = it.filter(Char::isDigit) }, label = { Text("TTL (seconds, optional)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(comment, { comment = it }, label = { Text("Comment (optional)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(value, { value = it }, label = { Text(stringResource(R.string.net_rec_value)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(ttl, { ttl = it.filter(Char::isDigit) }, label = { Text(stringResource(R.string.net_rec_ttl)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(comment, { comment = it }, label = { Text(stringResource(R.string.net_rec_comment)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
         if (record != null) TextButton(onClick = { onDelete(record) }, modifier = Modifier.fillMaxWidth()) {
-            Text("Delete", color = androidx.compose.material3.MaterialTheme.colorScheme.error)
+            Text(stringResource(R.string.net_delete), color = androidx.compose.material3.MaterialTheme.colorScheme.error)
         }
     }
 }

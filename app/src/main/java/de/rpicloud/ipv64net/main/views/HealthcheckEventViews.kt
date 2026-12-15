@@ -1,6 +1,8 @@
 package de.rpicloud.ipv64net.main.views
 
 import androidx.compose.foundation.Canvas
+import de.rpicloud.ipv64net.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -52,7 +54,7 @@ fun HealthcheckEventsBar(
     gap: Dp = 6.dp,
     cornerRadius: Dp = 5.dp
 ) {
-    StatusPillsBar(events.map { it.stateUi() }, "events", modifier, barWidth, barHeight, gap, cornerRadius)
+    StatusPillsBar(events.map { it.stateUi() }, stringResource(R.string.dom_hc_events_noun), modifier, barWidth, barHeight, gap, cornerRadius)
 }
 
 // Balken-Leiste der letzten Messungen (neueste rechts); measurements kommen von der API neueste zuerst
@@ -65,7 +67,7 @@ fun HealthcheckMeasurementsBar(
     gap: Dp = 6.dp,
     cornerRadius: Dp = 5.dp
 ) {
-    StatusPillsBar(measurements.map { it.stateUi() }, "checks", modifier, barWidth, barHeight, gap, cornerRadius)
+    StatusPillsBar(measurements.map { it.stateUi() }, stringResource(R.string.dom_hc_checks_noun), modifier, barWidth, barHeight, gap, cornerRadius)
 }
 
 // Zeichnet je Zustand eine Pille; [states] neueste zuerst, es werden so viele gezeigt wie in die Breite passen.
@@ -88,13 +90,11 @@ fun StatusPillsBar(
         }
         val shown = states.take(visibleCount).reversed()
         // Zustand steht nur in der Farbe: für Screenreader als Zusammenfassung ausgeben (Liste darunter hat die Labels)
-        val summary = remember(shown, noun) {
-            if (shown.isEmpty()) "No $noun"
-            else {
-                val counts = shown.groupingBy { it }.eachCount().entries
-                    .joinToString(", ") { "${it.value} ${it.key.label.lowercase()}" }
-                "Last ${shown.size} $noun, latest: ${shown.last().label.lowercase()}, $counts"
-            }
+        val summary = if (shown.isEmpty()) stringResource(R.string.dom_hc_no_noun, noun)
+        else {
+            val counts = shown.groupingBy { it }.eachCount().entries
+                .joinToString(", ") { "${it.value} ${it.key.label.lowercase()}" }
+            stringResource(R.string.dom_hc_pills_summary, shown.size, noun, shown.last().label.lowercase(), counts)
         }
         Canvas(
             modifier = Modifier.fillMaxWidth().height(barHeight).semantics {
@@ -127,9 +127,9 @@ fun HealthcheckEventItemView(event: Hc2Event, checkName: String? = null, onClick
     val kind = event.kind.orEmpty().replace('_', ' ').replaceFirstChar { it.uppercase() }.ifBlank { state.label }
     val meta = listOfNotNull(
         event.sourceLabel?.takeIf { it.isNotBlank() },
-        event.durationSeconds?.let { "after ${it.formatDuration()}" },
-        event.flaps?.takeIf { it > 0 }?.let { "$it flaps" },
-        "silent".takeIf { event.silent == true }
+        event.durationSeconds?.let { stringResource(R.string.dom_hc_after, it.formatDuration()) },
+        event.flaps?.takeIf { it > 0 }?.let { stringResource(R.string.dom_hc_flaps, it) },
+        stringResource(R.string.dom_hc_silent).takeIf { event.silent == true }
     )
     val lines = listOfNotNull(
         kind.takeIf { checkName != null },
@@ -155,17 +155,17 @@ fun HealthcheckIncidentItemView(incident: Hc2Incident, checkName: String? = null
     val open = incident.status.equals("open", ignoreCase = true)
     val state = if (open) Hc2StateUi.DOWN else Hc2StateUi.UP
     val lines = listOfNotNull(
-        incident.startedAt?.let { "Started ${it.formatGermanTime()}" },
-        incident.endedAt?.let { "Ended ${it.formatGermanTime()}" },
-        incident.durationSeconds?.let { "Duration ${it.formatDuration()}" },
+        incident.startedAt?.let { stringResource(R.string.dom_hc_started, it.formatGermanTime()) },
+        incident.endedAt?.let { stringResource(R.string.dom_hc_ended, it.formatGermanTime()) },
+        incident.durationSeconds?.let { stringResource(R.string.dom_hc_duration, it.formatDuration()) },
         incident.message?.takeIf { it.isNotBlank() } ?: incident.reason?.takeIf { it.isNotBlank() },
         incident.sources.takeIf { it.isNotEmpty() }?.joinToString(", ")
     )
     ListRow(
-        title = checkName ?: if (open) "Open incident" else "Resolved incident",
+        title = checkName ?: if (open) stringResource(R.string.dom_hc_open_incident) else stringResource(R.string.dom_hc_resolved_incident),
         subtitle = lines.joinToString("\n").ifEmpty { null },
         subtitleMaxLines = 6,
-        trailing = { StatusChip(if (open) "Open" else "Resolved", colorResource(state.color)) },
+        trailing = { StatusChip(if (open) stringResource(R.string.dom_hc_open) else stringResource(R.string.dom_hc_resolved), colorResource(state.color)) },
         showChevron = false,
         onClick = onClick
     )

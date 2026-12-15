@@ -13,6 +13,7 @@ import java.util.Locale
 import kotlin.math.ln
 import kotlin.math.pow
 import kotlin.time.Instant
+import de.rpicloud.ipv64net.R
 
 fun Context.findActivity(): ComponentActivity? = when (this) {
     is ComponentActivity -> this
@@ -20,14 +21,14 @@ fun Context.findActivity(): ComponentActivity? = when (this) {
     else -> null
 }
 
-fun Date.formatGerman(): String {
-    val format = SimpleDateFormat("dd.MM.yyyy", Locale.GERMANY)
-    return format.format(this)
-}
+// Name historisch: das Format folgt der App-Sprache (Deutsch: dd.MM.yyyy), nicht mehr fest Deutsch
+fun Date.formatGerman(): String = formatDate("ddMMyyyy")
 
-fun Date.formatGermanTime(): String {
-    val format = SimpleDateFormat("dd.MM.yyyy HH:mm:ss", Locale.GERMANY)
-    return format.format(this)
+fun Date.formatGermanTime(): String = formatDate("ddMMyyyyHHmmss")
+
+private fun Date.formatDate(skeleton: String): String {
+    val locale = AppStrings.locale()
+    return SimpleDateFormat(android.text.format.DateFormat.getBestDateTimePattern(locale, skeleton), locale).format(this)
 }
 
 fun Instant.formatGermanTime(): String = Date(toEpochMilliseconds()).formatGermanTime()
@@ -90,7 +91,7 @@ fun VpnTrafficUsage?.usageText(): String {
     val usedStr = (used ?: 0.0).formatUsage()
     val maxStr = limit?.let { it.toDouble().formatUsage() } ?: "–"
     val text = "$usedStr / $maxStr"
-    return if (limited == true) "$text (limit reached)" else text
+    return if (limited == true) text + AppStrings.get(R.string.app_limit_reached_suffix) else text
 }
 
 fun String.v64DnsRecordTypes(): List<String> {
@@ -112,10 +113,10 @@ fun Instant.formatRelative(): String {
     val diffSeconds = (System.currentTimeMillis() - toEpochMilliseconds()) / 1000
     return when {
         diffSeconds < 0 -> formatGermanTime()
-        diffSeconds < 60 -> "just now"
-        diffSeconds < 3_600 -> "${diffSeconds / 60} min ago"
-        diffSeconds < 86_400 -> "${diffSeconds / 3_600} h ago"
-        diffSeconds < 30 * 86_400L -> "${diffSeconds / 86_400} d ago"
+        diffSeconds < 60 -> AppStrings.get(R.string.app_rel_now)
+        diffSeconds < 3_600 -> AppStrings.get(R.string.app_rel_min, diffSeconds / 60)
+        diffSeconds < 86_400 -> AppStrings.get(R.string.app_rel_h, diffSeconds / 3_600)
+        diffSeconds < 30 * 86_400L -> AppStrings.get(R.string.app_rel_d, diffSeconds / 86_400)
         else -> Date(toEpochMilliseconds()).formatGerman()
     }
 }

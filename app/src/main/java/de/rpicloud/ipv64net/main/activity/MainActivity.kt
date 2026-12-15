@@ -49,6 +49,9 @@ import de.rpicloud.ipv64net.helper.PushChannelRegistrar
 import de.rpicloud.ipv64net.helper.PushSetupStore
 import de.rpicloud.ipv64net.main.startup.views.LoginView
 import de.rpicloud.ipv64net.main.views.AboutView
+import de.rpicloud.ipv64net.main.views.WhatsNewView
+import de.rpicloud.ipv64net.helper.WHATS_NEW_SEEN
+import de.rpicloud.ipv64net.BuildConfig
 import de.rpicloud.ipv64net.main.views.ChannelSetupView
 import de.rpicloud.ipv64net.main.views.AccountDetailView
 import de.rpicloud.ipv64net.main.views.AccountEditView
@@ -69,6 +72,7 @@ import de.rpicloud.ipv64net.main.views.DomainRecordEditView
 import de.rpicloud.ipv64net.main.views.DomainSettingsView
 import de.rpicloud.ipv64net.main.views.account.AccountLinksView
 import de.rpicloud.ipv64net.main.views.account.ApiKeysView
+import de.rpicloud.ipv64net.main.views.monitoring.AlarmHistoryView
 import de.rpicloud.ipv64net.main.views.monitoring.FailoverDetailView
 import de.rpicloud.ipv64net.main.views.monitoring.FailoverEditView
 import de.rpicloud.ipv64net.main.views.monitoring.FailoverView
@@ -92,6 +96,7 @@ import de.rpicloud.ipv64net.main.views.NodeCheckDetailView
 import de.rpicloud.ipv64net.main.views.monitoring.Monitor64HostDetailView
 import de.rpicloud.ipv64net.main.views.monitoring.Monitor64HostEditView
 import de.rpicloud.ipv64net.main.views.network.NodeDnsLogView
+import de.rpicloud.ipv64net.main.views.network.NodeDnsUpstreamView
 import de.rpicloud.ipv64net.main.views.network.NodeDnsRecordsView
 import de.rpicloud.ipv64net.main.views.network.NodeDnsView
 import de.rpicloud.ipv64net.main.views.network.NodeModuleView
@@ -112,6 +117,8 @@ import de.rpicloud.ipv64net.models.User
 import de.rpicloud.ipv64net.ui.theme.AppTheme
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import androidx.compose.ui.res.stringResource
+import de.rpicloud.ipv64net.helper.AppStrings
 
 // Routen der unteren Tab-Leiste; nur dort darf die Push-Einrichtung automatisch starten
 private val bottomTabRoutes: Set<String> = Tabs.rootTabs.map { Tabs.getRoute(it) }.toSet()
@@ -124,6 +131,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        AppStrings.init(applicationContext)
         User.init(applicationContext)
         enableEdgeToEdge()
         setContent {
@@ -145,8 +153,8 @@ class MainActivity : AppCompatActivity() {
                 LifecycleEventEffect(Lifecycle.Event.ON_START) {
                     if (isLocked) {
                         promptManager.showBiometricPrompt(
-                            "Authentication Required",
-                            "Please authenticate to continue"
+                            AppStrings.get(R.string.app_auth_title),
+                            AppStrings.get(R.string.app_auth_text)
                         )
                     }
                 }
@@ -212,12 +220,27 @@ class MainActivity : AppCompatActivity() {
                         }
                     }
 
+                    // What's new einmal nach einem Update zeigen: nicht gesperrt, auf einer Tab-Route und nicht,
+                    // solange die Push-Einrichtung ansteht (dann beim nächsten Tab-Wechsel erneut)
+                    // Automatisch geöffnet: ohne Tab-Leiste, bis What's new verlassen wird
+                    var whatsNewIntro by rememberSaveable { mutableStateOf(false) }
+                    LaunchedEffect(currentRoute, isLocked) {
+                        if (currentRoute != Tabs.getRoute(Tab.whats_new)) whatsNewIntro = false
+                        if (isLocked || currentRoute !in bottomTabRoutes) return@LaunchedEffect
+                        if (PreferencesManager.loadInt(ctx, WHATS_NEW_SEEN) >= BuildConfig.VERSION_CODE) return@LaunchedEffect
+                        if (PushSetupStore.shouldShow(ctx)) return@LaunchedEffect
+                        PreferencesManager.saveInt(ctx, WHATS_NEW_SEEN, BuildConfig.VERSION_CODE)
+                        whatsNewIntro = true
+                        navController.navigate(Tabs.getRoute(Tab.whats_new)) { launchSingleTop = true }
+                    }
+
                     Scaffold(
                         // Gesperrt: Inhalt für Bedienungshilfen ausblenden
                         modifier = if (isLocked) Modifier.clearAndSetSemantics {} else Modifier,
                         bottomBar = {
                         if (currentRoute != Tabs.Companion.getRoute(Tab.login) &&
-                            currentRoute != Tabs.Companion.getRoute(Tab.push_setup)
+                            currentRoute != Tabs.Companion.getRoute(Tab.push_setup) &&
+                            !(whatsNewIntro && currentRoute == Tabs.getRoute(Tab.whats_new))
                         )
                             TabView(Tabs.tabList, navController)
                     }) { mainPadding ->
@@ -255,6 +278,9 @@ class MainActivity : AppCompatActivity() {
                             composable(Tabs.getRoute(Tab.node_dns_log)) {
                                 NodeDnsLogView(navController, mainPadding = mainPadding)
                             }
+                            composable(Tabs.getRoute(Tab.node_dns_upstream)) {
+                                NodeDnsUpstreamView(navController, mainPadding = mainPadding)
+                            }
                             composable(Tabs.getRoute(Tab.node_dns_records)) {
                                 NodeDnsRecordsView(navController, mainPadding = mainPadding)
                             }
@@ -288,6 +314,9 @@ class MainActivity : AppCompatActivity() {
                             composable(Tabs.Companion.getRoute(Tab.logs)) {
                                 LogView(navController, mainPadding = mainPadding)
                             }
+                            composable(Tabs.getRoute(Tab.alarm_history)) {
+                                AlarmHistoryView(navController, mainPadding = mainPadding)
+                            }
                             composable(Tabs.getRoute(Tab.notification_logs)) {
                                 SecNtfyLogView(navController, mainPadding = mainPadding)
                             }
@@ -296,6 +325,9 @@ class MainActivity : AppCompatActivity() {
                             }
                             composable(Tabs.Companion.getRoute(Tab.about)) {
                                 AboutView(navController, mainPadding = mainPadding)
+                            }
+                            composable(Tabs.getRoute(Tab.whats_new)) {
+                                WhatsNewView(navController, mainPadding = mainPadding)
                             }
                             composable(Tabs.Companion.getRoute(Tab.login)) {
                                 LoginView(navController, true)
@@ -464,18 +496,18 @@ fun LockView(modifier: Modifier = Modifier, promptManager: BiometricPromptManage
         ) {
             Icon(
                 painter = painterResource(id = R.drawable.fingerprint_24px),
-                contentDescription = "Delete",
+                contentDescription = null,
                 modifier = Modifier.size(65.dp)
             )
             Button(onClick = {
                 promptManager.let {
                     it?.showBiometricPrompt(
-                        "Authentication Required",
-                        "Please authenticate to continue"
+                        AppStrings.get(R.string.app_auth_title),
+                        AppStrings.get(R.string.app_auth_text)
                     )
                 }
             }, modifier = Modifier.padding(top = 25.dp)) {
-                Text("Start Authentication")
+                Text(stringResource(R.string.app_auth_start))
             }
         }
     }

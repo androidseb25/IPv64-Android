@@ -10,6 +10,7 @@ import android.os.Build
 import android.os.PersistableBundle
 import android.widget.Toast
 import androidx.core.net.toUri
+import de.rpicloud.ipv64net.R
 
 /**
  * Text in die Zwischenablage kopieren.
@@ -36,7 +37,7 @@ fun copyText(ctx: Context, label: String, text: String, sensitive: Boolean = fal
     }
     cm.setPrimaryClip(clip)
     if (Build.VERSION.SDK_INT < 33) {
-        Toast.makeText(ctx, "Copied", Toast.LENGTH_SHORT).show()
+        Toast.makeText(ctx, AppStrings.get(ctx, R.string.app_copied), Toast.LENGTH_SHORT).show()
     }
 }
 
@@ -49,7 +50,7 @@ fun openUrl(ctx: Context, url: String): Boolean {
         ctx.startActivity(Intent(Intent.ACTION_VIEW, url.toUri()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         true
     } catch (e: ActivityNotFoundException) {
-        Toast.makeText(ctx, "No app found to open this link", Toast.LENGTH_SHORT).show()
+        Toast.makeText(ctx, AppStrings.get(ctx, R.string.app_no_app_link), Toast.LENGTH_SHORT).show()
         false
     }
 }
@@ -66,6 +67,6 @@ fun shareText(ctx: Context, text: String, title: String? = null) {
     try {
         ctx.startActivity(Intent.createChooser(send, title).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     } catch (e: ActivityNotFoundException) {
-        Toast.makeText(ctx, "No app found to share", Toast.LENGTH_SHORT).show()
+        Toast.makeText(ctx, AppStrings.get(ctx, R.string.app_no_app_share), Toast.LENGTH_SHORT).show()
     }
 }

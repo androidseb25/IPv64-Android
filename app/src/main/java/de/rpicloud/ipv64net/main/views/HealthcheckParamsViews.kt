@@ -1,6 +1,9 @@
 package de.rpicloud.ipv64net.main.views
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.ui.platform.LocalContext
+import androidx.annotation.StringRes
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -54,11 +57,11 @@ data class HeaderRow(val key: String = "", val value: String = "")
 data class JsonRuleRow(val path: String = "", val op: Hc2JsonOp = Hc2JsonOp.EQ, val value: String = "")
 
 // Einheiten für Zeitdauer-Felder
-val DURATION_UNITS: List<Pair<String, Int>> = listOf(
-    "seconds" to 1,
-    "minutes" to 60,
-    "hours" to 3600,
-    "days" to 86400,
+val DURATION_UNITS: List<Pair<Int, Int>> = listOf(
+    R.string.dom_unit_seconds to 1,
+    R.string.dom_unit_minutes to 60,
+    R.string.dom_unit_hours to 3600,
+    R.string.dom_unit_days to 86400,
 )
 
 // Sekunden → (Wert, Einheiten-Index) mit der größten Einheit, die ohne Rest teilt
@@ -286,50 +289,51 @@ fun Hc2JsonOp.needsValue(): Boolean = this != Hc2JsonOp.EXISTS && this != Hc2Jso
 private fun inRange(s: String, range: IntRange): Boolean = s.isBlank() || (int(s)?.let { it in range } ?: false)
 
 // Fehlertext oder null
-fun ParamsState.validate(type: Hc2CheckType, target: String): String? = validateIssue(type, target)?.first
+@StringRes
+fun ParamsState.validate(type: Hc2CheckType, target: String): Int? = validateIssue(type, target)?.first
 
 // Fehlertext + ob das Feld im eingeklappten "Advanced"-Bereich liegt
-fun ParamsState.validateIssue(type: Hc2CheckType, target: String): Pair<String, Boolean>? {
+fun ParamsState.validateIssue(type: Hc2CheckType, target: String): Pair<Int, Boolean>? {
     when (type) {
         Hc2CheckType.HTTP, Hc2CheckType.KEYWORD, Hc2CheckType.JSON -> {
-            if (followRedirects && !inRange(maxRedirects, 0..50)) return "Max redirects must be a number between 0 and 50." to true
-            if (!inRange(certMinDays, 0..3650)) return "Certificate minimum days must be between 0 and 3650." to true
-            if (headers.any { it.key.isBlank() && it.value.isNotBlank() }) return "Every header needs a name." to true
-            if (type == Hc2CheckType.KEYWORD && keyword.isBlank()) return "Please enter a keyword." to false
+            if (followRedirects && !inRange(maxRedirects, 0..50)) return R.string.dom_hc_pv_max_redirects to true
+            if (!inRange(certMinDays, 0..3650)) return R.string.dom_hc_pv_cert_days to true
+            if (headers.any { it.key.isBlank() && it.value.isNotBlank() }) return R.string.dom_hc_pv_header_name to true
+            if (type == Hc2CheckType.KEYWORD && keyword.isBlank()) return R.string.dom_hc_pv_keyword to false
             if (type == Hc2CheckType.JSON) {
-                if (jsonRules.isEmpty()) return "Add at least one JSON rule." to false
-                if (jsonRules.size > 10) return "At most 10 JSON rules are allowed." to false
-                if (jsonRules.any { it.path.isBlank() }) return "Every JSON rule needs a path." to false
-                if (jsonRules.any { it.op.needsValue() && it.value.isBlank() }) return "Every JSON rule except exists / not exists needs a value." to false
+                if (jsonRules.isEmpty()) return R.string.dom_hc_pv_json_none to false
+                if (jsonRules.size > 10) return R.string.dom_hc_pv_json_max to false
+                if (jsonRules.any { it.path.isBlank() }) return R.string.dom_hc_pv_json_path to false
+                if (jsonRules.any { it.op.needsValue() && it.value.isBlank() }) return R.string.dom_hc_pv_json_value to false
             }
         }
 
         Hc2CheckType.DNS -> {
-            if (resolver == Hc2DnsResolver.SERVER && server.isBlank()) return "Please enter a DNS server." to true
-            if (!inRange(minTtl, 0..Int.MAX_VALUE)) return "Minimum TTL must be a number of 0 or more." to true
+            if (resolver == Hc2DnsResolver.SERVER && server.isBlank()) return R.string.dom_hc_pv_dns_server to true
+            if (!inRange(minTtl, 0..Int.MAX_VALUE)) return R.string.dom_hc_pv_min_ttl to true
             if ((expect == "contains" || expect == "equals" || expect == "regex") && values.isBlank())
-                return "Please enter the expected value(s)." to true
+                return R.string.dom_hc_pv_expected_values to true
         }
 
         Hc2CheckType.ICMP -> {
-            if (!inRange(count, 1..20)) return "Packet count must be between 1 and 20." to true
-            if (!inRange(maxLossPercent, 0..100)) return "Max packet loss must be between 0 and 100." to true
-            if (!inRange(maxLatencyMs, 0..Int.MAX_VALUE)) return "Max latency must be a number of 0 or more." to true
+            if (!inRange(count, 1..20)) return R.string.dom_hc_pv_packets to true
+            if (!inRange(maxLossPercent, 0..100)) return R.string.dom_hc_pv_loss to true
+            if (!inRange(maxLatencyMs, 0..Int.MAX_VALUE)) return R.string.dom_hc_pv_latency to true
         }
 
         Hc2CheckType.TCP, Hc2CheckType.PORT -> {
-            if (!inRange(port, 1..65535)) return "Port must be between 1 and 65535." to false
-            if (port.isBlank() && !target.contains(":")) return "Please enter a port or use host:port as target." to false
+            if (!inRange(port, 1..65535)) return R.string.dom_hc_pv_port to false
+            if (port.isBlank() && !target.contains(":")) return R.string.dom_hc_pv_port_or_target to false
         }
 
         Hc2CheckType.CERT -> {
-            if (!inRange(port, 1..65535)) return "Port must be between 1 and 65535." to true
-            if (!inRange(minDays, 0..3650)) return "Minimum days must be between 0 and 3650." to true
+            if (!inRange(port, 1..65535)) return R.string.dom_hc_pv_port to true
+            if (!inRange(minDays, 0..3650)) return R.string.dom_hc_pv_min_days to true
         }
 
         Hc2CheckType.PUSH -> {
-            if (durationToSeconds(periodValue, periodUnit) == -1) return "Expected interval is not a valid number." to false
-            if (durationToSeconds(graceValue, graceUnit) == -1) return "Grace period is not a valid number." to false
+            if (durationToSeconds(periodValue, periodUnit) == -1) return R.string.dom_hc_pv_period to false
+            if (durationToSeconds(graceValue, graceUnit) == -1) return R.string.dom_hc_pv_grace to false
         }
 
         Hc2CheckType.WHOIS, Hc2CheckType.DOCKER, Hc2CheckType.PROXMOX -> Unit
@@ -350,12 +354,14 @@ fun Hc2CheckType.hasAdvancedParams() = when (this) {
 // Einklappbarer Bereich (standardmäßig zu); Zustand liegt beim Aufrufer
 @Composable
 internal fun FormAccordion(title: String, expanded: Boolean, onToggle: () -> Unit, content: @Composable () -> Unit) {
+    val expandedText = stringResource(R.string.dom_expanded)
+    val collapsedText = stringResource(R.string.dom_collapsed)
     Column {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .clickable(role = Role.Button, onClick = onToggle)
-                .semantics { stateDescription = if (expanded) "Expanded" else "Collapsed" }
+                .semantics { stateDescription = if (expanded) expandedText else collapsedText }
                 .padding(vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -521,16 +527,17 @@ internal fun DurationField(
     onUnit: (Int) -> Unit,
     supporting: String? = null,
 ) {
+    val ctx = LocalContext.current
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
         FormNumberField(
             label = label, value = value, onValue = onValue,
             modifier = Modifier.weight(1f), supporting = supporting
         )
         FormDropdown(
-            label = "Unit",
+            label = stringResource(R.string.dom_hc_unit),
             value = unitIdx,
             options = DURATION_UNITS.indices.toList(),
-            labelOf = { DURATION_UNITS[it].first },
+            labelOf = { ctx.getString(DURATION_UNITS[it].first) },
             onSelect = onUnit,
             modifier = Modifier.width(140.dp)
         )
@@ -553,70 +560,71 @@ fun HealthcheckParamsEditor(
     initial: ParamsState? = null,
     advanced: Boolean = false,
 ) {
+    val ctx = LocalContext.current
     // advanced=false: nur die Kernfelder des Typs, true: die übrigen Feinoptionen
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         when (type) {
             Hc2CheckType.HTTP, Hc2CheckType.KEYWORD, Hc2CheckType.JSON -> HttpParams(type, state, onChange, isEdit, initial, advanced)
             Hc2CheckType.DNS -> DnsParams(state, onChange, online, advanced)
             Hc2CheckType.ICMP -> if (advanced) {
-                FormNumberField("Packets (1-20)", state.count, { onChange(state.copy(count = it)) })
+                FormNumberField(stringResource(R.string.dom_hc_pf_packets), state.count, { onChange(state.copy(count = it)) })
                 FormNumberField(
-                    "Max packet loss (%)", state.maxLossPercent,
+                    stringResource(R.string.dom_hc_pf_max_loss), state.maxLossPercent,
                     { onChange(state.copy(maxLossPercent = it)) })
                 FormNumberField(
-                    "Max latency (ms)", state.maxLatencyMs, { onChange(state.copy(maxLatencyMs = it)) },
-                    supporting = "0 = off"
+                    stringResource(R.string.dom_hc_pf_max_latency), state.maxLatencyMs, { onChange(state.copy(maxLatencyMs = it)) },
+                    supporting = stringResource(R.string.dom_hc_pf_zero_off)
                 )
             }
 
             Hc2CheckType.TCP -> {
                 if (!advanced) FormNumberField(
-                    "Port", state.port, { onChange(state.copy(port = it)) },
-                    supporting = "Or use host:port as target"
+                    stringResource(R.string.dom_hc_pf_port), state.port, { onChange(state.copy(port = it)) },
+                    supporting = stringResource(R.string.dom_hc_pf_or_host_port)
                 ) else {
-                FormTextField("Data to send", state.send, { onChange(state.copy(send = it)) })
+                FormTextField(stringResource(R.string.dom_hc_pf_send), state.send, { onChange(state.copy(send = it)) })
                 FormTextField(
-                    "Expected response start", state.expect, { onChange(state.copy(expect = it)) }
+                    stringResource(R.string.dom_hc_pf_expect_start), state.expect, { onChange(state.copy(expect = it)) }
                 )
-                FormSwitchRow("Use TLS", state.tls, { onChange(state.copy(tls = it)) })
+                FormSwitchRow(stringResource(R.string.dom_hc_pf_use_tls), state.tls, { onChange(state.copy(tls = it)) })
                 }
             }
 
             Hc2CheckType.PORT -> if (!advanced) {
                 FormNumberField(
-                    "Port", state.port, { onChange(state.copy(port = it)) },
-                    supporting = "Or use host:port as target"
+                    stringResource(R.string.dom_hc_pf_port), state.port, { onChange(state.copy(port = it)) },
+                    supporting = stringResource(R.string.dom_hc_pf_or_host_port)
                 )
                 FormDropdown(
-                    label = "Expected state",
+                    label = stringResource(R.string.dom_hc_pf_expected_state),
                     value = state.expect.ifBlank { "open" },
                     options = listOf("open", "closed"),
-                    labelOf = { it.replaceFirstChar { c -> c.uppercase() } },
+                    labelOf = { ctx.getString(if (it == "closed") R.string.dom_hc_pf_closed else R.string.dom_hc_pf_open) },
                     onSelect = { onChange(state.copy(expect = it)) }
                 )
             }
 
             Hc2CheckType.CERT -> if (advanced) {
-                FormNumberField("Port", state.port, { onChange(state.copy(port = it)) }, supporting = "Default: 443")
+                FormNumberField(stringResource(R.string.dom_hc_pf_port), state.port, { onChange(state.copy(port = it)) }, supporting = stringResource(R.string.dom_hc_pf_default_443))
                 FormNumberField(
-                    "Minimum remaining days", state.minDays, { onChange(state.copy(minDays = it)) }
+                    stringResource(R.string.dom_hc_pf_min_days), state.minDays, { onChange(state.copy(minDays = it)) }
                 )
-                FormTextField("Server name (SNI)", state.serverName, { onChange(state.copy(serverName = it)) })
-                FormSwitchRow("Skip chain validation", state.skipChain, { onChange(state.copy(skipChain = it)) })
+                FormTextField(stringResource(R.string.dom_hc_pf_sni), state.serverName, { onChange(state.copy(serverName = it)) })
+                FormSwitchRow(stringResource(R.string.dom_hc_pf_skip_chain), state.skipChain, { onChange(state.copy(skipChain = it)) })
                 FormSwitchRow(
-                    "Skip hostname validation", state.skipHostname, { onChange(state.copy(skipHostname = it)) })
+                    stringResource(R.string.dom_hc_pf_skip_host), state.skipHostname, { onChange(state.copy(skipHostname = it)) })
             }
 
             Hc2CheckType.PUSH -> if (!advanced) {
                 DurationField(
-                    "Expected interval", state.periodValue, state.periodUnit,
+                    stringResource(R.string.dom_hc_pf_expected_interval), state.periodValue, state.periodUnit,
                     { onChange(state.copy(periodValue = it)) }, { onChange(state.copy(periodUnit = it)) },
-                    supporting = "Time between two pushes"
+                    supporting = stringResource(R.string.dom_hc_pf_between_pushes)
                 )
                 DurationField(
-                    "Grace period", state.graceValue, state.graceUnit,
+                    stringResource(R.string.dom_hc_pf_grace), state.graceValue, state.graceUnit,
                     { onChange(state.copy(graceValue = it)) }, { onChange(state.copy(graceUnit = it)) },
-                    supporting = "Extra time before the check goes down"
+                    supporting = stringResource(R.string.dom_hc_pf_grace_hint)
                 )
             }
 
@@ -631,93 +639,93 @@ private fun HttpParams(
     advanced: Boolean,
 ) {
     if (!advanced) {
-        if (type == Hc2CheckType.KEYWORD) FormTextField("Keyword", s.keyword, { onChange(s.copy(keyword = it)) })
+        if (type == Hc2CheckType.KEYWORD) FormTextField(stringResource(R.string.dom_hc_pf_keyword), s.keyword, { onChange(s.copy(keyword = it)) })
         if (type == Hc2CheckType.JSON) JsonRulesEditor(s, onChange)
         return
     }
     var showSecrets by remember { mutableStateOf(false) }
     FormDropdown(
-        label = "Method",
+        label = stringResource(R.string.dom_hc_pf_method),
         value = s.method.uppercase().ifBlank { "GET" },
         options = (HTTP_METHODS + s.method.uppercase()).distinct().filter { it.isNotBlank() },
         labelOf = { it },
         onSelect = { onChange(s.copy(method = it)) }
     )
     FormTextField(
-        "Accepted status codes", s.acceptStatus, { onChange(s.copy(acceptStatus = it)) },
+        stringResource(R.string.dom_hc_pf_status_codes), s.acceptStatus, { onChange(s.copy(acceptStatus = it)) },
         placeholder = "200-299,301"
     )
     if (type == Hc2CheckType.KEYWORD) {
         FormSwitchRow(
-            "Keyword must be absent", s.keywordAbsent, { onChange(s.copy(keywordAbsent = it)) },
-            supporting = "The check fails if the text is found"
+            stringResource(R.string.dom_hc_pf_keyword_absent), s.keywordAbsent, { onChange(s.copy(keywordAbsent = it)) },
+            supporting = stringResource(R.string.dom_hc_pf_keyword_absent_hint)
         )
     }
-    FormSwitchRow("Follow redirects", s.followRedirects, { onChange(s.copy(followRedirects = it)) })
+    FormSwitchRow(stringResource(R.string.dom_hc_pf_follow_redirects), s.followRedirects, { onChange(s.copy(followRedirects = it)) })
     if (s.followRedirects) FormNumberField(
-        "Max redirects", s.maxRedirects, { onChange(s.copy(maxRedirects = it)) }
+        stringResource(R.string.dom_hc_pf_max_redirects), s.maxRedirects, { onChange(s.copy(maxRedirects = it)) }
     )
-    FormTextField("Basic auth user", s.basicUser, { onChange(s.copy(basicUser = it)) })
+    FormTextField(stringResource(R.string.dom_hc_pf_basic_user), s.basicUser, { onChange(s.copy(basicUser = it)) })
     FormTextField(
-        "Basic auth password", s.basicPassword, { onChange(s.copy(basicPassword = it)) },
+        stringResource(R.string.dom_hc_pf_basic_password), s.basicPassword, { onChange(s.copy(basicPassword = it)) },
         // Hinweise zum gespeicherten Passwort gibt es nur beim Bearbeiten
         supporting = if (!isEdit) null
         else if (s.basicUser.isNotBlank() && s.basicPassword.isEmpty())
-            "Re-enter the password if the server requires it; leave empty to keep the current one"
-        else "Leave empty to keep the stored password",
+            stringResource(R.string.dom_hc_pf_reenter_password)
+        else stringResource(R.string.dom_hc_pf_keep_password),
         secret = true,
         visualTransformation = PasswordVisualTransformation()
     )
 
     // Header: Werte maskiert, ein Umschalter für alle
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Text("Headers", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+        Text(stringResource(R.string.dom_hc_pf_headers), style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
         IconButton(onClick = { showSecrets = !showSecrets }) {
             Icon(
                 painter = painterResource(if (showSecrets) R.drawable.visibility_off_24px else R.drawable.visibility_24px),
-                contentDescription = if (showSecrets) "Hide values" else "Show values"
+                contentDescription = if (showSecrets) stringResource(R.string.dom_hc_pf_hide_values) else stringResource(R.string.dom_hc_pf_show_values)
             )
         }
     }
     if (isEdit && initial != null && s.headersNeedReentry(initial)) Text(
-        "Masked header values can't be sent back; re-enter them when you change headers",
+        stringResource(R.string.dom_hc_pf_masked_headers),
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant
     )
     s.headers.forEachIndexed { idx, row ->
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
             FormTextField(
-                "Name", row.key,
+                stringResource(R.string.dom_name), row.key,
                 { v -> onChange(s.copy(headers = s.headers.replaceAt(idx, row.copy(key = v)))) },
                 modifier = Modifier.weight(1f)
             )
             FormTextField(
-                "Value", row.value,
+                stringResource(R.string.dom_value), row.value,
                 { v -> onChange(s.copy(headers = s.headers.replaceAt(idx, row.copy(value = v)))) },
                 modifier = Modifier.weight(1f),
                 secret = true,
                 visualTransformation = if (showSecrets) VisualTransformation.None else PasswordVisualTransformation()
             )
             IconButton(onClick = { onChange(s.copy(headers = s.headers.filterIndexed { i, _ -> i != idx })) }) {
-                Icon(painterResource(R.drawable.delete_24px), contentDescription = "Remove header")
+                Icon(painterResource(R.drawable.delete_24px), contentDescription = stringResource(R.string.dom_hc_pf_remove_header))
             }
         }
     }
     TextButton(onClick = { onChange(s.copy(headers = s.headers + HeaderRow())) }) {
         Icon(painterResource(R.drawable.add_24px), contentDescription = null)
-        Text("Add header", modifier = Modifier.padding(start = 8.dp))
+        Text(stringResource(R.string.dom_hc_pf_add_header), modifier = Modifier.padding(start = 8.dp))
     }
 
     FormTextField(
-        "Request body", s.body, { onChange(s.copy(body = it)) },
+        stringResource(R.string.dom_hc_pf_body), s.body, { onChange(s.copy(body = it)) },
         singleLine = false, minLines = 3
     )
     FormSwitchRow(
-        "Ignore certificate errors", s.insecureTls, { onChange(s.copy(insecureTls = it)) }
+        stringResource(R.string.dom_hc_pf_ignore_cert), s.insecureTls, { onChange(s.copy(insecureTls = it)) }
     )
     FormNumberField(
-        "Fail if certificate expires within (days)", s.certMinDays, { onChange(s.copy(certMinDays = it)) },
-        supporting = "HTTPS only, 0 = off"
+        stringResource(R.string.dom_hc_pf_cert_expires), s.certMinDays, { onChange(s.copy(certMinDays = it)) },
+        supporting = stringResource(R.string.dom_hc_pf_https_only)
     )
 }
 
@@ -726,28 +734,28 @@ private fun <T> List<T>.replaceAt(idx: Int, item: T): List<T> =
 
 @Composable
 private fun JsonRulesEditor(s: ParamsState, onChange: (ParamsState) -> Unit) {
-    Text("JSON rules", style = MaterialTheme.typography.titleSmall)
+    Text(stringResource(R.string.dom_hc_pf_json_rules), style = MaterialTheme.typography.titleSmall)
     s.jsonRules.forEachIndexed { idx, rule ->
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
                 FormTextField(
-                    "Path", rule.path,
+                    stringResource(R.string.dom_hc_pf_path), rule.path,
                     { v -> onChange(s.copy(jsonRules = s.jsonRules.replaceAt(idx, rule.copy(path = v)))) },
                     modifier = Modifier.weight(1f), placeholder = "data.items[0].status"
                 )
                 IconButton(onClick = { onChange(s.copy(jsonRules = s.jsonRules.filterIndexed { i, _ -> i != idx })) }) {
-                    Icon(painterResource(R.drawable.delete_24px), contentDescription = "Remove rule")
+                    Icon(painterResource(R.drawable.delete_24px), contentDescription = stringResource(R.string.dom_hc_pf_remove_rule))
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
                 FormDropdown(
-                    label = "Operator", value = rule.op, options = Hc2JsonOp.entries,
+                    label = stringResource(R.string.dom_hc_pf_operator), value = rule.op, options = Hc2JsonOp.entries,
                     labelOf = { it.value },
                     onSelect = { v -> onChange(s.copy(jsonRules = s.jsonRules.replaceAt(idx, rule.copy(op = v)))) },
                     modifier = Modifier.weight(1f)
                 )
                 if (rule.op.needsValue()) FormTextField(
-                    "Value", rule.value,
+                    stringResource(R.string.dom_value), rule.value,
                     { v -> onChange(s.copy(jsonRules = s.jsonRules.replaceAt(idx, rule.copy(value = v)))) },
                     modifier = Modifier.weight(1f)
                 )
@@ -756,11 +764,11 @@ private fun JsonRulesEditor(s: ParamsState, onChange: (ParamsState) -> Unit) {
     }
     if (s.jsonRules.size < 10) TextButton(onClick = { onChange(s.copy(jsonRules = s.jsonRules + JsonRuleRow())) }) {
         Icon(painterResource(R.drawable.add_24px), contentDescription = null)
-        Text("Add rule", modifier = Modifier.padding(start = 8.dp))
+        Text(stringResource(R.string.dom_hc_pf_add_rule), modifier = Modifier.padding(start = 8.dp))
     }
     if (s.jsonRules.size > 1) FormSwitchRow(
-        "Any rule is enough", s.jsonAny, { onChange(s.copy(jsonAny = it)) },
-        supporting = "Otherwise all rules must match"
+        stringResource(R.string.dom_hc_pf_any_rule), s.jsonAny, { onChange(s.copy(jsonAny = it)) },
+        supporting = stringResource(R.string.dom_hc_pf_all_rules)
     )
 }
 
@@ -768,19 +776,19 @@ private fun JsonRulesEditor(s: ParamsState, onChange: (ParamsState) -> Unit) {
 private fun DnsParams(s: ParamsState, onChange: (ParamsState) -> Unit, online: Boolean, advanced: Boolean) {
     if (!advanced) {
         FormDropdown(
-            label = "Record type", value = s.recordType, options = Hc2DnsRecordType.entries,
+            label = stringResource(R.string.dom_hc_pf_record_type), value = s.recordType, options = Hc2DnsRecordType.entries,
             labelOf = { it.value }, onSelect = { onChange(s.copy(recordType = it)) }
         )
         return
     }
     FormDropdown(
-        label = "Resolver", value = s.resolver, options = Hc2DnsResolver.entries,
+        label = stringResource(R.string.dom_hc_pf_resolver), value = s.resolver, options = Hc2DnsResolver.entries,
         labelOf = { it.value.replaceFirstChar { c -> c.uppercase() } },
         onSelect = { onChange(s.copy(resolver = it)) }
     )
     if (s.resolver == Hc2DnsResolver.SERVER) FormTextField(
-        "DNS server", s.server, { onChange(s.copy(server = it)) },
-        placeholder = "1.1.1.1", supporting = "IP address, optionally with port"
+        stringResource(R.string.dom_hc_pf_dns_server), s.server, { onChange(s.copy(server = it)) },
+        placeholder = "1.1.1.1", supporting = stringResource(R.string.dom_hc_pf_ip_optional_port)
     )
     // public_ip gibt es nur lokal; ein vorhandener Wert bleibt auswählbar
     val expectOptions = buildList {
@@ -788,15 +796,15 @@ private fun DnsParams(s: ParamsState, onChange: (ParamsState) -> Unit, online: B
         if (!online || s.expect == "public_ip") add("public_ip")
     }
     FormDropdown(
-        label = "Expected answer", value = s.expect.ifBlank { "any" }, options = expectOptions,
+        label = stringResource(R.string.dom_hc_pf_expected_answer), value = s.expect.ifBlank { "any" }, options = expectOptions,
         labelOf = { it }, onSelect = { onChange(s.copy(expect = it)) }
     )
     if (s.expect == "contains" || s.expect == "equals" || s.expect == "regex") FormTextField(
-        if (s.expect == "regex") "Pattern" else "Expected values", s.values, { onChange(s.copy(values = it)) },
-        singleLine = false, minLines = 2, supporting = if (s.expect == "regex") null else "One value per line"
+        if (s.expect == "regex") stringResource(R.string.dom_hc_pf_pattern) else stringResource(R.string.dom_hc_pf_expected_values), s.values, { onChange(s.copy(values = it)) },
+        singleLine = false, minLines = 2, supporting = if (s.expect == "regex") null else stringResource(R.string.dom_hc_pf_one_per_line)
     )
-    FormSwitchRow("Require DNSSEC", s.dnssec, { onChange(s.copy(dnssec = it)) })
+    FormSwitchRow(stringResource(R.string.dom_hc_pf_dnssec), s.dnssec, { onChange(s.copy(dnssec = it)) })
     FormNumberField(
-        "Minimum TTL (seconds)", s.minTtl, { onChange(s.copy(minTtl = it)) }, supporting = "0 = any"
+        stringResource(R.string.dom_hc_pf_min_ttl), s.minTtl, { onChange(s.copy(minTtl = it)) }, supporting = stringResource(R.string.dom_hc_pf_zero_any)
     )
 }

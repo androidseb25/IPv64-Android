@@ -1,5 +1,6 @@
 package de.rpicloud.ipv64net.main.views.network
 
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.material3.FloatingActionButton
@@ -64,7 +65,7 @@ fun Dns64View(navController: NavHostController, mainPadding: PaddingValues) {
         req.notAvailable = null
         req.launch(
             scope,
-            spinner = if (pull || clients != null) null else "Loading...",
+            spinner = if (pull || clients != null) null else ctx.getString(R.string.net_loading),
             retry = { load(true) },
             planGate = true,
             onFinally = { refreshing = false }
@@ -76,7 +77,7 @@ fun Dns64View(navController: NavHostController, mainPadding: PaddingValues) {
                 availability = FeatureAvailability.Unknown
             }
             if (availability is FeatureAvailability.NotInPlan) {
-                req.notAvailable = "Your plan does not include DNS64."
+                req.notAvailable = ctx.getString(R.string.net_dns64_no_plan)
                 return@launch
             }
             clients = Dns64Cache.get(ctx, force) { it.dns64.listClients() }
@@ -86,10 +87,10 @@ fun Dns64View(navController: NavHostController, mainPadding: PaddingValues) {
     fun create(name: String) {
         req.launch(
             scope,
-            spinner = "Creating client...",
+            spinner = ctx.getString(R.string.net_dns64_creating),
             onError = { e ->
                 if (e.isLimitReached() || e.isPlanRestricted()) {
-                    req.message("Plan limit reached", e.planRestrictionText())
+                    req.message(ctx.getString(R.string.net_plan_limit), e.planRestrictionText())
                     true
                 } else false
             }
@@ -117,7 +118,7 @@ fun Dns64View(navController: NavHostController, mainPadding: PaddingValues) {
                     onClick = {
                         if (canCreate) showCreate = true
                         else (availability as? FeatureAvailability.LimitReached)?.let {
-                            req.message("Plan limit reached", "Your plan allows ${it.limit} DNS64 clients. Delete one or upgrade your plan.")
+                            req.message(ctx.getString(R.string.net_plan_limit), ctx.getString(R.string.net_dns64_limit_msg, it.limit))
                         }
                     },
                     containerColor = if (canCreate) MaterialTheme.colorScheme.primaryContainer
@@ -125,7 +126,7 @@ fun Dns64View(navController: NavHostController, mainPadding: PaddingValues) {
                     contentColor = if (canCreate) MaterialTheme.colorScheme.onPrimaryContainer
                     else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
                 ) {
-                    Icon(painter = painterResource(R.drawable.add_24px), contentDescription = "New DNS64 client")
+                    Icon(painter = painterResource(R.drawable.add_24px), contentDescription = stringResource(R.string.net_dns64_new_client))
                 }
             }
         }
@@ -143,12 +144,12 @@ fun Dns64View(navController: NavHostController, mainPadding: PaddingValues) {
                 // Lokales DNS der direkt verbundenen Nodes (keine Anfrage hier; Details im Modul-Screen)
                 if (nodeIds.isNotEmpty()) {
                     item(key = "local_dns") {
-                        ListGroup(title = "Local DNS") {
+                        ListGroup(title = stringResource(R.string.net_dns64_local_dns)) {
                             nodeIds.forEachIndexed { i, id ->
                                 if (i > 0) GroupDivider()
                                 ListRow(
                                     title = LocalNodeStore.name(ctx, id) ?: id,
-                                    subtitle = "Status, queries and top lists",
+                                    subtitle = stringResource(R.string.net_dns64_local_sub),
                                     icon = R.drawable.dns_24px,
                                     onClick = {
                                         navController.navigateWithArgs(Tab.node_dns, NavKeys.SELECTED_NODE_ID to id)
@@ -160,7 +161,7 @@ fun Dns64View(navController: NavHostController, mainPadding: PaddingValues) {
                 }
                 if (unavailable != null) {
                     item(key = "not_in_plan") {
-                        ListGroup(title = "DNS64 clients") { ListRow(title = "Not available on your plan", subtitle = unavailable, showChevron = false) }
+                        ListGroup(title = stringResource(R.string.net_dns64_clients)) { ListRow(title = stringResource(R.string.net_not_in_plan), subtitle = unavailable, showChevron = false) }
                     }
                     return@RefreshableList
                 }
@@ -169,8 +170,8 @@ fun Dns64View(navController: NavHostController, mainPadding: PaddingValues) {
                     item(key = "limit") {
                         ListGroup {
                             ListRow(
-                                title = "Plan limit reached (${limit.used} of ${limit.limit} clients)",
-                                subtitle = "Delete a client or upgrade your plan to create more.",
+                                title = stringResource(R.string.net_dns64_limit_title, limit.used, limit.limit),
+                                subtitle = stringResource(R.string.net_dns64_limit_sub),
                                 subtitleMaxLines = 3
                             )
                         }
@@ -179,7 +180,7 @@ fun Dns64View(navController: NavHostController, mainPadding: PaddingValues) {
                 val list = clients.orEmpty()
                 if (clients != null && list.isEmpty()) {
                     item(key = "empty_state") {
-                        EmptyState("No DNS64 clients yet. A client gives you a personal DNS resolver with optional filtering.")
+                        EmptyState(stringResource(R.string.net_dns64_empty))
                     }
                 } else if (list.isNotEmpty()) {
                     item(key = "clients") {
@@ -200,9 +201,9 @@ fun Dns64View(navController: NavHostController, mainPadding: PaddingValues) {
 
     if (showCreate) {
         Dns64NameDialog(
-            title = "New DNS64 client",
+            title = stringResource(R.string.net_dns64_new_client),
             initial = "",
-            confirmLabel = "Create",
+            confirmLabel = stringResource(R.string.net_create),
             required = false,
             onConfirm = { name ->
                 showCreate = false

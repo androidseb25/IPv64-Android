@@ -19,6 +19,8 @@ import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
 import de.rpicloud.ipv64net.models.Tab
 import de.rpicloud.ipv64net.models.Tabs
+import androidx.compose.ui.res.stringResource
+import de.rpicloud.ipv64net.R
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -36,7 +38,7 @@ fun WelcomeView(navController: NavHostController) {
         ) {
             Column(modifier = Modifier.padding(top = 32.dp)) {
                 Text(
-                    "Welcome to",
+                    stringResource(R.string.app_welcome_to),
                     style = MaterialTheme.typography.displaySmall,
                     fontWeight = FontWeight.Bold
                 )
@@ -47,7 +49,7 @@ fun WelcomeView(navController: NavHostController) {
                     color = MaterialTheme.colorScheme.primary
                 )
                 Text(
-                    "The App for the Free DynDNS2 Service from Dennis Schröder",
+                    stringResource(R.string.app_welcome_text),
                     modifier = Modifier.padding(top = 16.dp)
                 )
             }
@@ -61,7 +63,7 @@ fun WelcomeView(navController: NavHostController) {
                         .height(53.dp)
                         .fillMaxWidth()
                 ) {
-                    Text("Let's go!")
+                    Text(stringResource(R.string.app_lets_go))
                 }
             }
         }

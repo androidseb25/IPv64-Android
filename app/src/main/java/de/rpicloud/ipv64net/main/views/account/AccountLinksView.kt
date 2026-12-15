@@ -1,5 +1,6 @@
 package de.rpicloud.ipv64net.main.views.account
 
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -57,7 +58,7 @@ fun AccountLinksView(navController: NavHostController, mainPadding: PaddingValue
         if (pull) refreshing = true
         req.launch(
             scope,
-            spinner = if (pull) null else "Loading...",
+            spinner = if (pull) null else ctx.getString(R.string.mon_loading),
             retry = { load() },
             onFinally = { refreshing = false }
         ) {
@@ -82,19 +83,18 @@ fun AccountLinksView(navController: NavHostController, mainPadding: PaddingValue
                 ListGroup {
                     Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(
-                            "Account links let another IPv64 account manage yours, or you manage theirs. " +
-                                    "Links are managed at ipv64.net.",
+                            stringResource(R.string.mon_al_hint),
                             style = MaterialTheme.typography.bodyMedium
                         )
-                        OutlinedButton(onClick = { openUrl(ctx, IPV64_ACCOUNT_URL) }) { Text("Manage at ipv64.net") }
+                        OutlinedButton(onClick = { openUrl(ctx, IPV64_ACCOUNT_URL) }) { Text(stringResource(R.string.mon_al_manage)) }
                     }
                 }
             }
             item(key = "shared") {
-                LinkGroup("Can manage your account", links.sharedWith, loaded, "Nobody else can manage your account.")
+                LinkGroup(stringResource(R.string.mon_al_shared), links.sharedWith, loaded, stringResource(R.string.mon_al_shared_e))
             }
             item(key = "managed") {
-                LinkGroup("Accounts you manage", links.managed, loaded, "You don't manage any other account.")
+                LinkGroup(stringResource(R.string.mon_al_managed), links.managed, loaded, stringResource(R.string.mon_al_managed_e))
             }
         }
     }
@@ -125,14 +125,14 @@ private fun LinkGroup(title: String, links: List<AccountLink>, loaded: Boolean, 
 @Composable
 private fun AccountLinkItem(link: AccountLink) {
     ListRow(
-        title = link.email ?: "Unknown account",
+        title = link.email ?: stringResource(R.string.mon_al_unknown),
         subtitle = listOfNotNull(
-            link.createdAt?.let { "Created ${it.formatGermanTime()}" },
-            "Last used: ${link.lastUsedAt.relativeOrDash()}"
+            link.createdAt?.let { stringResource(R.string.mon_al_created, it.formatGermanTime()) },
+            stringResource(R.string.mon_al_last_used, link.lastUsedAt.relativeOrDash())
         ).joinToString("\n"),
         trailing = when (link.status) {
-            AccountLinkStatus.ACTIVE -> ({ StatusChip("Active", colorResource(R.color.ipv64_green)) })
-            AccountLinkStatus.PENDING -> ({ StatusChip("Pending", colorResource(R.color.ipv64_orange)) })
+            AccountLinkStatus.ACTIVE -> ({ StatusChip(stringResource(R.string.mon_al_active), colorResource(R.color.ipv64_green)) })
+            AccountLinkStatus.PENDING -> ({ StatusChip(stringResource(R.string.mon_al_pending), colorResource(R.color.ipv64_orange)) })
             null -> null
         }
     )

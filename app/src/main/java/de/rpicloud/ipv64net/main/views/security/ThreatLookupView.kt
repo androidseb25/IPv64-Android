@@ -1,5 +1,7 @@
 package de.rpicloud.ipv64net.main.views.security
 
+import de.rpicloud.ipv64net.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -81,7 +83,7 @@ fun ThreatLookupView(navController: NavHostController, mainPadding: PaddingValue
     fun lookup(raw: String) {
         val ip = normalizeIpInput(raw)
         if (!isValidIp(ip)) {
-            fieldError = "Enter a valid IPv4 or IPv6 address."
+            fieldError = ctx.getString(R.string.mon_tl_invalid)
             return
         }
         fieldError = null
@@ -89,12 +91,12 @@ fun ThreatLookupView(navController: NavHostController, mainPadding: PaddingValue
         input = ip
         req.launch(
             scope,
-            spinner = "Looking up...",
+            spinner = ctx.getString(R.string.mon_tl_looking),
             retry = { lookup(ip) },
             onError = { e ->
                 // 422: ungültige oder nicht öffentliche Adresse → Feldfehler statt Dialog
                 if (e is IPv64ApiException && e.isValidationError) {
-                    fieldError = e.detail ?: "This is not a valid public IP address."
+                    fieldError = e.detail ?: ctx.getString(R.string.mon_tl_not_public)
                     result = null
                     true
                 } else false
@@ -120,7 +122,7 @@ fun ThreatLookupView(navController: NavHostController, mainPadding: PaddingValue
         }
     }
 
-    ScreenScaffold("IP lookup & My IP", navController, mainPadding) {
+    ScreenScaffold(stringResource(R.string.mon_tl_title), navController, mainPadding) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -128,7 +130,7 @@ fun ThreatLookupView(navController: NavHostController, mainPadding: PaddingValue
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            ListGroup("Your public IP") {
+            ListGroup(stringResource(R.string.mon_tl_your_ip)) {
                 MyIpRow("IPv4", myV4, v4Loading, !req.isBusy) { lookup(it) }
                 GroupDivider()
                 MyIpRow("IPv6", myV6, v6Loading, !req.isBusy) { lookup(it) }
@@ -137,12 +139,12 @@ fun ThreatLookupView(navController: NavHostController, mainPadding: PaddingValue
             SearchField(
                 value = input,
                 onValueChange = { input = it; fieldError = null },
-                placeholder = "IP address",
+                placeholder = stringResource(R.string.mon_tl_ip),
                 onSearch = { if (!req.isBusy) lookup(input) },
                 isError = fieldError != null,
                 supportingText = fieldError,
                 keyboardType = KeyboardType.Uri,
-                submitContentDescription = "Look up"
+                submitContentDescription = stringResource(R.string.mon_tl_lookup_cd)
             )
 
             result?.let { ThreatIpResult(it) }
@@ -154,11 +156,11 @@ fun ThreatLookupView(navController: NavHostController, mainPadding: PaddingValue
 @Composable
 private fun MyIpRow(label: String, ip: String?, loading: Boolean, enabled: Boolean, onLookup: (String) -> Unit) {
     ListRow(
-        title = ip ?: if (loading) "Loading..." else "Not available",
+        title = ip ?: stringResource(if (loading) R.string.mon_loading else R.string.mon_tl_na),
         subtitle = label,
         monospaceTitle = ip != null,
         showChevron = false,
-        trailing = { if (ip != null) OutlinedButton(onClick = { onLookup(ip) }, enabled = enabled) { Text("Look up") } }
+        trailing = { if (ip != null) OutlinedButton(onClick = { onLookup(ip) }, enabled = enabled) { Text(stringResource(R.string.mon_tl_lookup_cd)) } }
     )
 }
 
@@ -168,17 +170,17 @@ private fun ThreatIpResult(r: ThreatIp) {
     val ctx = LocalContext.current
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     val facts = listOfNotNull(
-        r.family?.let { InfoItem("Family", "IPv$it") },
-        r.score?.let { InfoItem("Score", "${it.coerceIn(0, 100)} / 100") },
-        r.accounts?.let { InfoItem("Reporting accounts", it.formatCount()) },
-        r.country?.let { InfoItem("Country", it.countryFlag()) },
+        r.family?.let { InfoItem(stringResource(R.string.mon_tl_family), "IPv$it") },
+        r.score?.let { InfoItem(stringResource(R.string.mon_tl_score), "${it.coerceIn(0, 100)} / 100") },
+        r.accounts?.let { InfoItem(stringResource(R.string.mon_tl_reporting), it.formatCount()) },
+        r.country?.let { InfoItem(stringResource(R.string.mon_tl_country), it.countryFlag()) },
         r.asn?.let { InfoItem("ASN", "AS$it") },
-        r.firstSeen?.let { InfoItem("First seen", it) },
-        r.lastSeen?.let { InfoItem("Last seen", it) },
-        r.release?.status?.let { InfoItem("Release", it.label()) },
-        r.release?.protectedUntil?.let { InfoItem("Release valid until", it.formatGermanTime()) }
+        r.firstSeen?.let { InfoItem(stringResource(R.string.mon_tl_first), it) },
+        r.lastSeen?.let { InfoItem(stringResource(R.string.mon_tl_last), it) },
+        r.release?.status?.let { InfoItem(stringResource(R.string.mon_tl_release), it.label()) },
+        r.release?.protectedUntil?.let { InfoItem(stringResource(R.string.mon_tl_release_until), it.formatGermanTime()) }
     )
-    ListGroup("Result") {
+    ListGroup(stringResource(R.string.mon_tl_result)) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -205,7 +207,7 @@ private fun ThreatIpResult(r: ThreatIp) {
     }
 
     if (r.lists.isNotEmpty()) {
-        ListGroup("Lists") {
+        ListGroup(stringResource(R.string.mon_tl_lists)) {
             FlowRow(
                 modifier = Modifier.padding(16.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -214,7 +216,7 @@ private fun ThreatIpResult(r: ThreatIp) {
         }
     }
     if (r.kinds.isNotEmpty()) {
-        ListGroup("Attack kinds") {
+        ListGroup(stringResource(R.string.mon_tl_kinds)) {
             FlowRow(
                 modifier = Modifier.padding(16.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -223,11 +225,11 @@ private fun ThreatIpResult(r: ThreatIp) {
         }
     }
     if (r.ports.isNotEmpty()) {
-        ListGroup("Attacked ports") {
+        ListGroup(stringResource(R.string.mon_tl_ports)) {
             InfoRows(r.ports.map { InfoItem(it.service ?: "–", it.port?.toString() ?: "–", monospace = true) })
             GroupDivider()
             Text(
-                "Only ports reported by at least two accounts are shown.",
+                stringResource(R.string.mon_tl_ports_note),
                 style = MaterialTheme.typography.bodySmall,
                 color = muted,
                 modifier = Modifier.padding(16.dp)
@@ -235,10 +237,10 @@ private fun ThreatIpResult(r: ThreatIp) {
         }
     }
     if (r.listed != true && r.status == ThreatIpStatus.NOT_LISTED) {
-        Text("No further details are available for IPs that are not listed.", style = MaterialTheme.typography.bodySmall, color = muted)
+        Text(stringResource(R.string.mon_tl_no_more), style = MaterialTheme.typography.bodySmall, color = muted)
     }
     // Nur https-Links des Servers öffnen
     r.details?.takeIf { it.startsWith("https://") }?.let { url ->
-        OutlinedButton(onClick = { openUrl(ctx, url) }) { Text("Explanation and release request") }
+        OutlinedButton(onClick = { openUrl(ctx, url) }) { Text(stringResource(R.string.mon_tl_explain)) }
     }
 }

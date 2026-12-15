@@ -1,6 +1,8 @@
 package de.rpicloud.ipv64net.main.views
 
 import androidx.compose.foundation.layout.Arrangement
+import de.rpicloud.ipv64net.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -70,7 +72,7 @@ fun HealthcheckRow(check: Hc2Check, onClick: (Hc2Check) -> Unit) {
     val state = Hc2StateUi.from(check.state?.state, check.paused)
     val target = check.target.orEmpty()
     val details = listOfNotNull(
-        check.state?.lastCheckAt?.let { "Checked ${it.formatRelative()}" },
+        check.state?.lastCheckAt?.let { stringResource(R.string.dom_hc_checked, it.formatRelative()) },
         check.state?.lastLatencyMs?.formatLatency(),
         check.executionLabel()
     )
@@ -79,7 +81,7 @@ fun HealthcheckRow(check: Hc2Check, onClick: (Hc2Check) -> Unit) {
         if (details.isNotEmpty()) add(details.joinToString(" · "))
     }.joinToString("\n")
     ListRow(
-        title = healthcheckDisplayName(check.name, check.target) ?: "(unnamed)",
+        title = healthcheckDisplayName(check.name, check.target) ?: stringResource(R.string.dom_hc_unnamed),
         subtitle = subtitle,
         trailing = { StatusChip(state.label, colorResource(state.color)) },
         showChevron = false,

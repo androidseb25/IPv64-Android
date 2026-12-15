@@ -1,6 +1,7 @@
 package de.rpicloud.ipv64net.main.views
 
 import de.rpicloud.ipv64net.models.hasIp
+import androidx.compose.ui.res.stringResource
 import de.rpicloud.ipv64net.main.views.common.ListGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -43,11 +44,11 @@ import de.sr.ipv64.model.RecordState
 /** Status der Domain-IPs gegenüber den eigenen IPs als Text + Farbe (Status nie nur über Farbe). */
 @Composable
 fun domainIpStatus(detail: DomainDetail?, myV4: String, myV6: String): Pair<String, Color> = when {
-    detail == null -> "Checking" to colorResource(R.color.ipv64_gray)
-    !detail.hasIp() -> "No IP" to colorResource(R.color.ipv64_gray)
-    myV4 == NO_IPV4 && myV6 == NO_IPV6 -> "IP unknown" to colorResource(R.color.ipv64_gray)
-    detail.mismatchV4(myV4) || detail.mismatchV6(myV6) -> "IP differs" to colorResource(R.color.ipv64_red)
-    else -> "IP matches" to colorResource(R.color.ipv64_green)
+    detail == null -> stringResource(R.string.dom_checking) to colorResource(R.color.ipv64_gray)
+    !detail.hasIp() -> stringResource(R.string.dom_no_ip) to colorResource(R.color.ipv64_gray)
+    myV4 == NO_IPV4 && myV6 == NO_IPV6 -> stringResource(R.string.dom_ip_unknown) to colorResource(R.color.ipv64_gray)
+    detail.mismatchV4(myV4) || detail.mismatchV6(myV6) -> stringResource(R.string.dom_ip_differs) to colorResource(R.color.ipv64_red)
+    else -> stringResource(R.string.dom_ip_matches) to colorResource(R.color.ipv64_green)
 }
 
 /** Zeile der Domainliste (Gruppe/Rundung über groupedRows). */
@@ -63,14 +64,14 @@ fun DomainItemView(
     ListRow(
         title = domain.name.orEmpty(),
         subtitle = listOfNotNull(
-            "Updates: ${domain.updateCount ?: 0}",
-            "Wildcard: ${domain.IsWildcard}",
-            if (domain.effectiveKind == DomainKind.OWN) "Own domain" else null
+            stringResource(R.string.dom_updates_count, domain.updateCount ?: 0),
+            stringResource(R.string.dom_wildcard_value, domain.IsWildcard),
+            if (domain.effectiveKind == DomainKind.OWN) stringResource(R.string.dom_own_domain) else null
         ).joinToString(" · "),
         trailing = {
             Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 StatusChip(statusText, statusColor)
-                if (domain.active == false) StatusChip("Inactive", colorResource(R.color.ipv64_gray))
+                if (domain.active == false) StatusChip(stringResource(R.string.dom_inactive), colorResource(R.color.ipv64_gray))
             }
         },
         onClick = { onClick(domain) }
@@ -94,7 +95,7 @@ fun DomainRecordRow(
         title = record.prefixLabel,
         subtitle = listOfNotNull(
             record.content ?: "–",
-            "TTL ${record.ttl ?: "–"} · " + (record.updatedAt?.formatGermanTime() ?: "–"),
+            stringResource(R.string.dom_ttl_line, record.ttl?.toString() ?: "–", record.updatedAt?.formatGermanTime() ?: "–"),
             record.lockReason
         ).joinToString("\n"),
         subtitleMaxLines = 6,
@@ -109,21 +110,21 @@ fun DomainRecordRow(
                                 if (locked) colorResource(R.color.ipv64_teal) else colorResource(R.color.ipv64_gray)
                             )
                         }
-                        if (record.pendingDns == true) StatusChip("DNS pending", colorResource(R.color.ipv64_orange))
+                        if (record.pendingDns == true) StatusChip(stringResource(R.string.dom_dns_pending), colorResource(R.color.ipv64_orange))
                     }
                 }
                 if (!locked) {
                     IconButton(onClick = onDelete) {
                         Icon(
                             painter = painterResource(id = R.drawable.delete_24px),
-                            contentDescription = "Delete record",
+                            contentDescription = stringResource(R.string.dom_delete_record),
                             tint = colorResource(R.color.ipv64_red)
                         )
                     }
                 } else {
                     Icon(
                         painter = painterResource(id = R.drawable.lock_24px),
-                        contentDescription = "Locked",
+                        contentDescription = stringResource(R.string.dom_locked),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier
                             .padding(12.dp)

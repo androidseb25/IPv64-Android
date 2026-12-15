@@ -42,6 +42,8 @@ import de.sr.ipv64.IPv64Exception
 import de.sr.ipv64.model.Hc2Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import androidx.compose.ui.res.stringResource
+import de.rpicloud.ipv64net.helper.AppStrings
 
 private const val VERIFICATION_CODE_LENGTH = 6
 private const val RESEND_COOLDOWN_SECONDS = 60
@@ -84,11 +86,11 @@ fun ChannelVerificationDialog(channel: Hc2Channel, onVerified: () -> Unit, onDis
             try {
                 // Kein automatischer Retry: 429 bedeutet hier "zu viele Codes angefordert"
                 ipv64Request { IPv64Client.get(ctx).hc2.channels.sendVerificationCode(id) }
-                if (codeSent) infoText = "A new code has been sent."
+                if (codeSent) infoText = AppStrings.get(R.string.app_ver_new_code)
                 codeSent = true
                 sendCount++
             } catch (e: IPv64ApiException) {
-                errorText = if (e.isRateLimited) "Too many codes requested, try again later."
+                errorText = if (e.isRateLimited) AppStrings.get(R.string.app_ver_too_many_codes)
                 else e.toError(IPv64Context.Other).inlineText()
             } catch (e: IPv64Exception) {
                 errorText = e.toError(IPv64Context.Other).inlineText()
@@ -111,8 +113,8 @@ fun ChannelVerificationDialog(channel: Hc2Channel, onVerified: () -> Unit, onDis
                 onVerified()
             } catch (e: IPv64ApiException) {
                 errorText = when {
-                    e.isRateLimited -> "Too many attempts, try again later."
-                    e.isValidationError || e.code.equals("invalid_code", ignoreCase = true) -> "Invalid or expired code."
+                    e.isRateLimited -> AppStrings.get(R.string.app_ver_too_many_attempts)
+                    e.isValidationError || e.code.equals("invalid_code", ignoreCase = true) -> AppStrings.get(R.string.app_ver_invalid)
                     else -> e.toError(IPv64Context.Other).inlineText()
                 }
             } catch (e: IPv64Exception) {
@@ -124,14 +126,14 @@ fun ChannelVerificationDialog(channel: Hc2Channel, onVerified: () -> Unit, onDis
     }
 
     ActionSheet(
-        title = "Verify channel",
+        title = stringResource(R.string.app_ver_title),
         onDismiss = onDismiss,
         // wie zuvor: nur über die Buttons schließen ("Later"), sonst ginge ein gesendeter Code verloren
         dismissible = false,
         confirmLabel = when {
-            channelId == null -> "Close"
-            !codeSent -> "Send code"
-            else -> "Verify"
+            channelId == null -> stringResource(R.string.app_close)
+            !codeSent -> stringResource(R.string.app_ver_send)
+            else -> stringResource(R.string.app_ver_verify)
         },
         confirmEnabled = channelId == null || (!busy && (!codeSent || code.length == VERIFICATION_CODE_LENGTH)),
         onConfirm = when {
@@ -141,23 +143,23 @@ fun ChannelVerificationDialog(channel: Hc2Channel, onVerified: () -> Unit, onDis
         }
     ) {
         if (channelId == null) {
-            Text("This channel cannot be verified in the app.")
+            Text(stringResource(R.string.app_ver_not_in_app))
         } else if (!codeSent) {
-            Text("A 6-digit code will be sent to “${channel.displayName}”.")
+            Text(stringResource(R.string.app_ver_will_send, channel.displayName))
             Text(
-                "You can request up to 5 codes per hour. Each code is valid for 15 minutes.",
+                stringResource(R.string.app_ver_limits),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         } else {
-            Text("Enter the 6-digit code sent to “${channel.displayName}”.")
+            Text(stringResource(R.string.app_ver_enter, channel.displayName))
             OutlinedTextField(
                 value = code,
                 onValueChange = { input ->
                     code = input.filter { it.isDigit() }.take(VERIFICATION_CODE_LENGTH)
                     errorText = null
                 },
-                label = { Text("Code") },
+                label = { Text(stringResource(R.string.app_ver_code)) },
                 singleLine = true,
                 enabled = !busy,
                 isError = errorText != null,
@@ -166,11 +168,11 @@ fun ChannelVerificationDialog(channel: Hc2Channel, onVerified: () -> Unit, onDis
             )
             Row(verticalAlignment = Alignment.CenterVertically) {
                 TextButton(onClick = { sendCode() }, enabled = !busy && resendSeconds == 0) {
-                    Text(if (resendSeconds > 0) "Resend code (${resendSeconds} s)" else "Resend code")
+                    Text(if (resendSeconds > 0) stringResource(R.string.app_ver_resend_wait, resendSeconds) else stringResource(R.string.app_ver_resend))
                 }
             }
             Text(
-                "Up to 5 codes per hour, valid for 15 minutes.",
+                stringResource(R.string.app_ver_limits_short),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -184,6 +186,6 @@ fun ChannelVerificationDialog(channel: Hc2Channel, onVerified: () -> Unit, onDis
                 CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.primary)
             }
         }
-        if (channelId != null) TextButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) { Text("Later") }
+        if (channelId != null) TextButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.app_later)) }
     }
 }

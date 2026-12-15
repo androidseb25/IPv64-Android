@@ -1,5 +1,7 @@
 package de.rpicloud.ipv64net.main.views.monitoring
 
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -81,7 +83,7 @@ internal fun buildMonitor64Access(
     )
 }
 
-private fun Monitor64HostKind.label() = if (this == Monitor64HostKind.NONE) "None" else value
+private fun Monitor64HostKind.label(none: String) = if (this == Monitor64HostKind.NONE) none else value
 
 // Monitor64-Host einer direkt verbundenen Node anlegen (UID fehlt) oder bearbeiten (inkl. Zugänge)
 @Composable
@@ -128,7 +130,7 @@ fun Monitor64HostEditView(navController: NavHostController, mainPadding: Padding
     // Fehler der Node als Dialog; bei Ladefehlern danach zurück
     fun fail(e: IPv64Exception, close: Boolean = false): Boolean {
         val title = localNodeError(e).first
-        val text = monitor64Error(e)
+        val text = monitor64Error(ctx, e)
         req.message(title, text, R.drawable.warning_24px, onClose = if (close) ({ navController.popBackStack() }) else null)
         return true
     }
@@ -139,7 +141,7 @@ fun Monitor64HostEditView(navController: NavHostController, mainPadding: Padding
             val d = client.monitor64.hosts.get(uid)
             accesses = d.accesses
             val h = d.host
-            if (h == null) req.message("Host not found", "The node returned no data for this host.", R.drawable.warning_24px, onClose = { navController.popBackStack() })
+            if (h == null) req.message(ctx.getString(R.string.mon_me64_nf), ctx.getString(R.string.mon_me64_nf_t), R.drawable.warning_24px, onClose = { navController.popBackStack() })
             else fill(h)
         }
     }
@@ -162,7 +164,7 @@ fun Monitor64HostEditView(navController: NavHostController, mainPadding: Padding
         val hostUid = uid ?: return
         val e = editing ?: return
         val a = access()?.copy(enabled = accessEnabled) ?: return
-        req.launch(scope, spinner = "Saving...", onError = { fail(it) }) {
+        req.launch(scope, spinner = ctx.getString(R.string.mon_save_progress), onError = { fail(it) }) {
             val c = client ?: return@launch
             if (e.uid != null) c.monitor64.hosts.updateAccess(e.uid!!, a) else c.monitor64.hosts.createAccess(hostUid, a)
             editing = null; secret = ""
@@ -173,7 +175,7 @@ fun Monitor64HostEditView(navController: NavHostController, mainPadding: Padding
     fun deleteAccess() {
         val hostUid = uid ?: return
         val accessUid = editing?.uid ?: return
-        req.launch(scope, spinner = "Deleting...", onError = { fail(it) }) {
+        req.launch(scope, spinner = ctx.getString(R.string.mon_deleting), onError = { fail(it) }) {
             val c = client ?: return@launch
             c.monitor64.hosts.deleteAccess(accessUid)
             editing = null; secret = ""
@@ -183,9 +185,9 @@ fun Monitor64HostEditView(navController: NavHostController, mainPadding: Padding
 
     fun test() {
         val a = access() ?: return
-        if (address.isBlank()) { req.message("Check your input", "Enter an address.", R.drawable.warning_24px); return }
+        if (address.isBlank()) { req.message(ctx.getString(R.string.mon_me64_check), ctx.getString(R.string.mon_me64_addr), R.drawable.warning_24px); return }
         val accessUid = editing?.uid
-        req.launch(scope, spinner = "Testing...", onError = { fail(it) }) {
+        req.launch(scope, spinner = ctx.getString(R.string.mon_me64_testing), onError = { fail(it) }) {
             val c = client ?: return@launch
             // Gespeicherter Zugang: leere Felder (auch Secret) gelten als gespeichert
             val r = if (accessUid != null) c.monitor64.hosts.testAccess(accessUid, a) else c.monitor64.test(Monitor64TestInput(address.trim(), a))
@@ -196,14 +198,14 @@ fun Monitor64HostEditView(navController: NavHostController, mainPadding: Padding
 
     fun save() {
         val sec = interval.trim().takeIf { it.isNotEmpty() }
-        val sec30 = sec?.let { it.toIntOrNull()?.takeIf { v -> v in 30..900 } ?: run { req.message("Check your input", "Interval must be 30 to 900 seconds.", R.drawable.warning_24px); return } }
+        val sec30 = sec?.let { it.toIntOrNull()?.takeIf { v -> v in 30..900 } ?: run { req.message(ctx.getString(R.string.mon_me64_check), ctx.getString(R.string.mon_me64_interval), R.drawable.warning_24px); return } }
         val msg = when {
-            name.isBlank() -> "Enter a name."
-            name.trim().length > 100 -> "The name can have at most 100 characters."
-            address.isBlank() -> "Enter an address."
+            name.isBlank() -> ctx.getString(R.string.mon_me64_name)
+            name.trim().length > 100 -> ctx.getString(R.string.mon_me64_name_len)
+            address.isBlank() -> ctx.getString(R.string.mon_me64_addr)
             else -> null
         }
-        msg?.let { req.message("Check your input", it, R.drawable.warning_24px); return }
+        msg?.let { req.message(ctx.getString(R.string.mon_me64_check), it, R.drawable.warning_24px); return }
         if (client == null) return
         // Bearbeiten erst nach erfolgreichem Laden (PUT ersetzt alle Felder)
         if (uid != null && loaded == null) return
@@ -213,7 +215,7 @@ fun Monitor64HostEditView(navController: NavHostController, mainPadding: Padding
                 name = name.trim(), address = address.trim(), kind = loaded?.kind, group = group.trim(), tags = tagList,
                 intervalSec = sec30, notes = notes.trim(), paused = paused
             )
-            req.launch(scope, spinner = "Saving...", onError = { fail(it) }) {
+            req.launch(scope, spinner = ctx.getString(R.string.mon_save_progress), onError = { fail(it) }) {
                 // Leeres Intervall = Standard der Node; die API kennt beim Bearbeiten nur "unverändert", daher Wert holen
                 val iv = sec30 ?: client.monitor64.settings().interval?.toInt()
                 client.monitor64.hosts.update(uid, input.copy(intervalSec = iv))
@@ -231,7 +233,7 @@ fun Monitor64HostEditView(navController: NavHostController, mainPadding: Padding
             services = tested?.services?.takeIf { it.isNotEmpty() },
             adopt = tested?.services?.filter { it.isDefault == true }?.map { it.key }?.takeIf { it.isNotEmpty() }
         )
-        req.launch(scope, spinner = "Saving...", onError = { fail(it) }) {
+        req.launch(scope, spinner = ctx.getString(R.string.mon_save_progress), onError = { fail(it) }) {
             client.monitor64.hosts.create(create)
             navController.popBackStack()
         }
@@ -239,8 +241,8 @@ fun Monitor64HostEditView(navController: NavHostController, mainPadding: Padding
 
     ScreenScaffold(
         title = when {
-            editing != null -> if (editing?.uid != null) "Edit access" else "New access"
-            uid == null -> "New Monitor64 host"
+            editing != null -> stringResource(if (editing?.uid != null) R.string.mon_me64_edit_access else R.string.mon_me64_new_access)
+            uid == null -> stringResource(R.string.mon_me64_new_host)
             else -> Tabs.getLabel(Tab.monitor64_host_edit)
         },
         navController = navController,
@@ -249,11 +251,11 @@ fun Monitor64HostEditView(navController: NavHostController, mainPadding: Padding
         onBack = if (editing != null) ({ editing = null; secret = "" }) else null,
         actions = {
             if (editing?.uid != null) IconButton(enabled = !req.isBusy, onClick = { confirmDeleteAccess = true }) {
-                Icon(painterResource(R.drawable.delete_24px), contentDescription = "Delete access")
+                Icon(painterResource(R.drawable.delete_24px), contentDescription = stringResource(R.string.mon_me64_del_access))
             }
             // Speichern sichert den offenen Zugang, sonst den Host
             IconButton(enabled = !req.isBusy && (editing == null || accessType != null), onClick = { if (editing != null) saveAccess() else save() }) {
-                Icon(painterResource(R.drawable.save_24px), contentDescription = "Save")
+                Icon(painterResource(R.drawable.save_24px), contentDescription = stringResource(R.string.mon_save))
             }
         }
     ) {
@@ -264,63 +266,65 @@ fun Monitor64HostEditView(navController: NavHostController, mainPadding: Padding
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             if (client == null) {
-                Text("This node is not connected.", color = MaterialTheme.colorScheme.error)
+                Text(stringResource(R.string.mon_me64_not_conn), color = MaterialTheme.colorScheme.error)
                 return@Column
             }
             val busy = req.isBusy
+            val noneLabel = stringResource(R.string.mon_me64_none)
             // Offener Zugang: nur dessen Felder zeigen, Speichern sichert dann nur den Zugang
             if (editing == null) {
-            FormTextField(label = "Name", value = name, onValue = { name = it }, enabled = !busy, supporting = "At most 100 characters")
-            FormTextField(label = "Address", value = address, onValue = { address = it }, enabled = !busy, supporting = "Hostname, IPv4 or IPv6", keyboardType = KeyboardType.Uri)
+            FormTextField(label = stringResource(R.string.mon_name), value = name, onValue = { name = it }, enabled = !busy, supporting = stringResource(R.string.mon_me64_name_sup))
+            FormTextField(label = stringResource(R.string.mon_me64_address), value = address, onValue = { address = it }, enabled = !busy, supporting = stringResource(R.string.mon_me64_address_sup), keyboardType = KeyboardType.Uri)
             FormDropdown(
-                label = "Kind", value = kind, options = Monitor64HostKind.entries.toList(), labelOf = { it.label() },
+                label = stringResource(R.string.mon_me64_kind), value = kind, options = Monitor64HostKind.entries.toList(), labelOf = { it.label(noneLabel) },
                 onSelect = { kind = it }, enabled = !busy && uid == null
             )
-            FormTextField("Group", group, { group = it }, enabled = !busy)
-            FormTextField("Tags", tags, { tags = it }, supporting = "Comma-separated", enabled = !busy)
-            FormNumberField("Interval (seconds)", interval, { interval = it }, supporting = if (uid == null) "30 to 900, empty = node default" else "30 to 900, empty = current node default", enabled = !busy)
-            FormTextField("Notes", notes, { notes = it }, singleLine = false, minLines = 2, enabled = !busy)
-            FormSwitchRow("Paused", paused, { paused = it }, enabled = !busy)
+            FormTextField(stringResource(R.string.mon_me64_group), group, { group = it }, enabled = !busy)
+            FormTextField(stringResource(R.string.mon_me64_tags), tags, { tags = it }, supporting = stringResource(R.string.mon_me64_comma), enabled = !busy)
+            FormNumberField(stringResource(R.string.mon_me64_interval_l), interval, { interval = it }, supporting = stringResource(if (uid == null) R.string.mon_me64_int_new else R.string.mon_me64_int_edit), enabled = !busy)
+            FormTextField(stringResource(R.string.mon_me64_notes), notes, { notes = it }, singleLine = false, minLines = 2, enabled = !busy)
+            FormSwitchRow(stringResource(R.string.mon_me64_paused), paused, { paused = it }, enabled = !busy)
             }
 
             if (uid != null && editing == null) {
-                ListGroup("Accesses") {
+                ListGroup(stringResource(R.string.mon_me64_accesses)) {
                     accesses.forEachIndexed { i, a ->
                         if (i > 0) GroupDivider()
                         ListRow(
                             title = (a.name?.takeIf { it.isNotBlank() } ?: a.type?.value.orEmpty()).m64Text(),
-                            subtitle = listOfNotNull(a.type?.value, "Off".takeIf { a.enabled == false }, a.error?.takeIf { it.isNotBlank() }?.m64Text())
+                            subtitle = listOfNotNull(a.type?.value, stringResource(R.string.mon_m_acc_off).takeIf { a.enabled == false }, a.error?.takeIf { it.isNotBlank() }?.m64Text())
                                 .joinToString(" · "),
                             subtitleMaxLines = 3,
                             onClick = { if (!busy) startEdit(a) }
                         )
                     }
                     if (accesses.isNotEmpty()) GroupDivider()
-                    ListRow(title = "Add access", icon = R.drawable.add_24px, onClick = { if (!busy) startEdit(Monitor64AccessState()) })
+                    ListRow(title = stringResource(R.string.mon_me64_add_access), icon = R.drawable.add_24px, onClick = { if (!busy) startEdit(Monitor64AccessState()) })
                 }
             } else {
                 val existing = editing?.uid != null
+                val noneLater = stringResource(R.string.mon_me64_none_later)
                 FormDropdown(
-                    label = "Access", value = accessType,
+                    label = stringResource(R.string.mon_me64_access), value = accessType,
                     options = (if (uid == null) listOf<Monitor64AccessType?>(null) else emptyList()) + Monitor64AccessType.entries,
-                    labelOf = { it?.value ?: "None (add later)" },
+                    labelOf = { it?.value ?: noneLater },
                     onSelect = { accessType = it }, enabled = !busy && !existing
                 )
                 if (accessType != null) {
-                    FormNumberField("Port", port, { port = it }, supporting = "Empty = default of the type", enabled = !busy)
-                    FormTextField("User", user, { user = it }, enabled = !busy)
-                    FormTextField("URL", url, { url = it }, enabled = !busy, keyboardType = KeyboardType.Uri)
-                    FormTextField("Token ID", tokenId, { tokenId = it }, enabled = !busy)
+                    FormNumberField(stringResource(R.string.mon_me64_port), port, { port = it }, supporting = stringResource(R.string.mon_me64_port_sup), enabled = !busy)
+                    FormTextField(stringResource(R.string.mon_me64_user), user, { user = it }, enabled = !busy)
+                    FormTextField(stringResource(R.string.mon_me64_url), url, { url = it }, enabled = !busy, keyboardType = KeyboardType.Uri)
+                    FormTextField(stringResource(R.string.mon_me64_token_id), tokenId, { tokenId = it }, enabled = !busy)
                     FormTextField(
-                        "Secret", secret, { secret = it }, enabled = !busy, secret = true,
-                        visualTransformation = PasswordVisualTransformation(), supporting = "Password, token or key; write-only"
+                        stringResource(R.string.mon_me64_secret), secret, { secret = it }, enabled = !busy, secret = true,
+                        visualTransformation = PasswordVisualTransformation(), supporting = stringResource(R.string.mon_me64_secret_sup)
                     )
-                    if (uid != null) FormSwitchRow("Enabled", accessEnabled, { accessEnabled = it }, enabled = !busy)
-                    OutlinedButton(onClick = { test() }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("Test connection") }
+                    if (uid != null) FormSwitchRow(stringResource(R.string.mon_me64_enabled), accessEnabled, { accessEnabled = it }, enabled = !busy)
+                    OutlinedButton(onClick = { test() }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.mon_me64_test)) }
                     testResult?.let { r ->
                         val line = if (r.ok == true) {
-                            listOfNotNull("Connection OK", r.summary?.takeIf { it.isNotBlank() }, "${r.services.size} services found", r.warning?.takeIf { it.isNotBlank() }).joinToString(" · ").m64Text()
-                        } else r.error?.takeIf { it.isNotBlank() }?.m64Text() ?: "Connection failed."
+                            listOfNotNull(stringResource(R.string.mon_me64_conn_ok), r.summary?.takeIf { it.isNotBlank() }, pluralStringResource(R.plurals.mon_me64_services, r.services.size, r.services.size), r.warning?.takeIf { it.isNotBlank() }).joinToString(" · ").m64Text()
+                        } else r.error?.takeIf { it.isNotBlank() }?.m64Text() ?: stringResource(R.string.mon_me64_conn_fail)
                         Text(line, style = MaterialTheme.typography.bodySmall, color = if (r.ok == true) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error)
                     }
                 }
@@ -331,7 +335,7 @@ fun Monitor64HostEditView(navController: NavHostController, mainPadding: Padding
 
     askFp?.let { fp ->
         ConfirmDialog(
-            title = "Trust this fingerprint?", text = fp, confirmLabel = "Trust and test again",
+            title = stringResource(R.string.mon_me64_trust_title), text = fp, confirmLabel = stringResource(R.string.mon_me64_trust),
             onDismiss = { askFp = null },
             onConfirm = { askFp = null; confirmedFp = fp; test() }
         )
@@ -341,7 +345,7 @@ fun Monitor64HostEditView(navController: NavHostController, mainPadding: Padding
 
     if (confirmDeleteAccess) {
         ConfirmDialog(
-            title = "Delete access?", text = "The host can no longer be queried through this access.", confirmLabel = "Delete", destructive = true,
+            title = stringResource(R.string.mon_me64_del_acc_title), text = stringResource(R.string.mon_me64_del_acc_text), confirmLabel = stringResource(R.string.mon_delete), destructive = true,
             onDismiss = { confirmDeleteAccess = false },
             onConfirm = { confirmDeleteAccess = false; deleteAccess() }
         )

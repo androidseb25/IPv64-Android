@@ -8,8 +8,10 @@ import android.os.Bundle
 import androidx.appcompat.app.AppCompatActivity
 import de.rpicloud.ipv64net.helper.PreferencesManager
 import de.rpicloud.ipv64net.helper.SecNtfyHelper
+import de.rpicloud.ipv64net.helper.WHATS_NEW_SEEN
 import de.rpicloud.ipv64net.main.activity.MainActivity
 import de.rpicloud.ipv64net.models.LaunchScreens
+import de.rpicloud.ipv64net.helper.AppStrings
 
 @SuppressLint("CustomSplashScreen")
 class LaunchActivity : AppCompatActivity() {
@@ -18,6 +20,7 @@ class LaunchActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        AppStrings.init(applicationContext)
 
         val apiKey: String = PreferencesManager.loadString(applicationContext, "APIKEY")
         val secntfyUrl = PreferencesManager.loadString(applicationContext, "SECNTFY_API_URL")
@@ -35,6 +38,9 @@ class LaunchActivity : AppCompatActivity() {
 
         // Register FCM token with SecNtfy on app launch
         SecNtfyHelper.registerDeviceToken(applicationContext)
+
+        // Frische Installation (noch nicht angemeldet): What's new gilt als gesehen
+        if (apiKey.isEmpty()) PreferencesManager.saveInt(applicationContext, WHATS_NEW_SEEN, BuildConfig.VERSION_CODE)
 
         activeScreen = if (apiKey.isEmpty())
             LaunchScreens.LOGIN

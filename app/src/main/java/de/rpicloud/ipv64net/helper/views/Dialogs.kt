@@ -64,13 +64,13 @@ fun ShowPermissionDialog(
         icon = {
             Icon(
                 painter = painterResource(id = R.drawable.release_alert_24px),
-                contentDescription = "Header Icon"
+                contentDescription = null
             )
         },
-        title = { Text("Berechtigung benötigt!") },
+        title = { Text(stringResource(R.string.app_perm_title)) },
         text = {
             val message = when (currentPermissionRequest) {
-                Manifest.permission.CAMERA -> "Diese App benötigt die Kamera Berechtigung, um den QR-Code deines API-Keys zu scannen."
+                Manifest.permission.CAMERA -> stringResource(R.string.app_perm_camera)
                 else -> ""
             }
             Text(message)
@@ -83,7 +83,7 @@ fun ShowPermissionDialog(
                 }
                 onDismissRequest()
             }) {
-                Text(text = "Fortsetzen")
+                Text(text = stringResource(R.string.app_continue))
             }
         },
         dismissButton = {
@@ -117,7 +117,7 @@ fun ErrorDialog(
         modifier = Modifier.zIndex(1f), // Stellt sicher, dass der Dialog über allem in der App ist
         icon = {
             if (icon > 0) Icon(
-                painter = painterResource(id = icon), contentDescription = "Header Icon"
+                painter = painterResource(id = icon), contentDescription = null
             )
         },
         title = {
@@ -166,7 +166,7 @@ fun RequestDialogs(
         modifier = Modifier.zIndex(1f), // Stellt sicher, dass der Dialog über allem in der App ist
         icon = {
             Icon(
-                painter = painterResource(id = request.type.icon ?: 0), contentDescription = "Header Icon"
+                painter = painterResource(id = request.type.icon ?: 0), contentDescription = null
             )
         },
         title = {

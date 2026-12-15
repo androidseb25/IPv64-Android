@@ -1,5 +1,6 @@
 package de.rpicloud.ipv64net.main.views.security
 
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -40,6 +41,7 @@ import de.rpicloud.ipv64net.helper.IPv64Client
 import de.rpicloud.ipv64net.helper.ipv64Retrying
 import de.rpicloud.ipv64net.main.views.common.RequestStateHost
 import de.rpicloud.ipv64net.main.views.common.ScreenScaffold
+import de.rpicloud.ipv64net.main.views.common.ScreenshotProtectionHint
 import de.rpicloud.ipv64net.main.views.common.SecureWindowEffect
 import de.rpicloud.ipv64net.main.views.common.StatusChip
 import de.rpicloud.ipv64net.main.views.common.rememberRequestState
@@ -86,7 +88,7 @@ fun PasswordCheckView(navController: NavHostController, mainPadding: PaddingValu
         count = null
         val gen = generation[0]
         // Kein retry-Lambda: es würde das Passwort im Dialogzustand festhalten
-        req.launch(scope, spinner = "Checking...") {
+        req.launch(scope, spinner = ctx.getString(R.string.mon_pc_checking)) {
             val client = IPv64Client.get(ctx)
             val c = ipv64Retrying { client.threat.passwordCount(pw) }
             if (generation[0] == gen) count = c
@@ -102,16 +104,14 @@ fun PasswordCheckView(navController: NavHostController, mainPadding: PaddingValu
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Text(
-                "Find out whether a password was tried by attackers at Honeypot64 sensors. " +
-                        "The password is hashed on your device (SHA-1) and only the first 5 characters of the hash " +
-                        "are sent. The password itself never leaves your device.",
+                stringResource(R.string.mon_pc_intro),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             OutlinedTextField(
                 value = password,
                 onValueChange = { password = it; count = null },
-                label = { Text("Password") },
+                label = { Text(stringResource(R.string.mon_pc_password)) },
                 singleLine = true,
                 visualTransformation = if (revealed) VisualTransformation.None else PasswordVisualTransformation(),
                 keyboardOptions = KeyboardOptions(
@@ -127,33 +127,32 @@ fun PasswordCheckView(navController: NavHostController, mainPadding: PaddingValu
                             painter = painterResource(
                                 id = if (revealed) R.drawable.visibility_off_24px else R.drawable.visibility_24px
                             ),
-                            contentDescription = if (revealed) "Hide password" else "Show password"
+                            contentDescription = stringResource(if (revealed) R.string.mon_pc_hide else R.string.mon_pc_show)
                         )
                     }
                 },
                 modifier = Modifier.fillMaxWidth()
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = { check() }, enabled = password.isNotEmpty() && !req.isBusy) { Text("Check password") }
+                Button(onClick = { check() }, enabled = password.isNotEmpty() && !req.isBusy) { Text(stringResource(R.string.mon_pc_check)) }
                 if (password.isNotEmpty()) {
-                    OutlinedButton(onClick = { clearAll() }) { Text("Clear") }
+                    OutlinedButton(onClick = { clearAll() }) { Text(stringResource(R.string.mon_pc_clear)) }
                 }
             }
+            ScreenshotProtectionHint()
 
             count?.let { c ->
-                FormSection(title = "Result") {
+                FormSection(title = stringResource(R.string.mon_pc_result)) {
                     if (c > 0L) {
-                        StatusChip("Found in attacks", colorResource(R.color.ipv64_red))
+                        StatusChip(stringResource(R.string.mon_pc_found), colorResource(R.color.ipv64_red))
                         Text(
-                            "This password was used ${c.formatCount()} times in attacks. " +
-                                    "Do not use it and change it everywhere you use it.",
+                            stringResource(R.string.mon_pc_found_t, c.formatCount()),
                             style = MaterialTheme.typography.bodyMedium
                         )
                     } else {
-                        StatusChip("Not found", colorResource(R.color.ipv64_green))
+                        StatusChip(stringResource(R.string.mon_pc_not_found), colorResource(R.color.ipv64_green))
                         Text(
-                            "This password was not seen in the Honeypot64 data. That does not mean it is safe: " +
-                                    "use long, unique passwords and a password manager.",
+                            stringResource(R.string.mon_pc_not_found_t),
                             style = MaterialTheme.typography.bodyMedium
                         )
                     }

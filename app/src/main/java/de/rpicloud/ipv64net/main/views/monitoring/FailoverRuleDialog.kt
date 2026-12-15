@@ -1,5 +1,8 @@
 package de.rpicloud.ipv64net.main.views.monitoring
 
+import androidx.compose.ui.platform.LocalContext
+import de.rpicloud.ipv64net.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -52,7 +55,7 @@ fun FailoverRuleDialog(
         RecordPickerDialog(
             types = setOf(RecordType.A, RecordType.AAAA),
             filter = { it.state !in BLOCKED_RULE_RECORD_STATES && it.ref() != null && it.ref() !in existingRecordRefs },
-            title = "Record to protect",
+            title = stringResource(R.string.mon_rd_record),
             onPick = { domain, picked ->
                 protectedDomain = domain
                 protectedRecord = picked
@@ -62,7 +65,7 @@ fun FailoverRuleDialog(
     } else {
         RuleTargetDialog(
             record = record,
-            recordName = record.displayName(protectedDomain),
+            recordName = record.displayName(protectedDomain, LocalContext.current),
             onBack = { protectedRecord = null },
             onConfirm = onConfirm,
             onDismiss = onDismiss
@@ -87,42 +90,43 @@ private fun RuleTargetDialog(
     var showRecordPicker by remember { mutableStateOf(false) }
     var showPagePicker by remember { mutableStateOf(false) }
 
+    val ctx = LocalContext.current
     val ref = record.ref()
-    val ipError = if (kind == FailoverTargetKind.IP && ip.isNotBlank()) ipFamilyError(record.type, ip) else null
+    val ipError = if (kind == FailoverTargetKind.IP && ip.isNotBlank()) ipFamilyError(ctx, record.type, ip) else null
     val valid = ref != null && when (kind) {
-        FailoverTargetKind.IP -> ip.isNotBlank() && ipFamilyError(record.type, ip) == null
+        FailoverTargetKind.IP -> ip.isNotBlank() && ipFamilyError(ctx, record.type, ip) == null
         FailoverTargetKind.RECORD -> targetRecord?.ref() != null
         FailoverTargetKind.OFFLINE_PAGE -> offlinePageId != null
     }
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Replacement target") },
+        title = { Text(stringResource(R.string.mon_rd_title)) },
         text = {
             Column(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Text(
-                    "Protected: $recordName (${record.type?.value ?: "?"}${record.content?.let { ", $it" }.orEmpty()})",
+                    stringResource(R.string.mon_rd_protected, recordName, record.type?.value ?: "?", record.content?.let { ", $it" }.orEmpty()),
                     style = MaterialTheme.typography.bodyMedium
                 )
                 Text(
-                    "While the failover is active, this record points to the replacement target instead.",
+                    stringResource(R.string.mon_rd_active),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                TargetKindRow("Replacement IP", kind == FailoverTargetKind.IP) { kind = FailoverTargetKind.IP }
-                TargetKindRow("Other record", kind == FailoverTargetKind.RECORD) { kind = FailoverTargetKind.RECORD }
-                TargetKindRow("Offline page", kind == FailoverTargetKind.OFFLINE_PAGE) { kind = FailoverTargetKind.OFFLINE_PAGE }
+                TargetKindRow(stringResource(R.string.mon_rd_k_ip), kind == FailoverTargetKind.IP) { kind = FailoverTargetKind.IP }
+                TargetKindRow(stringResource(R.string.mon_rd_k_record), kind == FailoverTargetKind.RECORD) { kind = FailoverTargetKind.RECORD }
+                TargetKindRow(stringResource(R.string.mon_rd_k_page), kind == FailoverTargetKind.OFFLINE_PAGE) { kind = FailoverTargetKind.OFFLINE_PAGE }
 
                 when (kind) {
                     FailoverTargetKind.IP -> OutlinedTextField(
                         value = ip,
                         onValueChange = { ip = it.trim() },
-                        label = { Text(if (record.type == RecordType.AAAA) "IPv6 address" else "IPv4 address") },
+                        label = { Text(stringResource(if (record.type == RecordType.AAAA) R.string.mon_rd_ipv6 else R.string.mon_rd_ipv4)) },
                         isError = ipError != null,
-                        supportingText = { Text(ipError ?: "Must match the record type (${record.type?.value ?: "A/AAAA"}).") },
+                        supportingText = { Text(ipError ?: stringResource(R.string.mon_rd_match, record.type?.value ?: "A/AAAA")) },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
                         modifier = Modifier.fillMaxWidth()
@@ -130,23 +134,23 @@ private fun RuleTargetDialog(
 
                     FailoverTargetKind.RECORD -> {
                         Text(
-                            "The IP of another of your ${record.type?.value ?: ""} records is used.",
+                            stringResource(R.string.mon_rd_other_ip, record.type?.value ?: ""),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         OutlinedButton(onClick = { showRecordPicker = true }, modifier = Modifier.fillMaxWidth()) {
-                            Text(if (targetRecord == null) "Choose record" else targetRecordName)
+                            Text(if (targetRecord == null) stringResource(R.string.mon_rd_choose_record) else targetRecordName)
                         }
                     }
 
                     FailoverTargetKind.OFFLINE_PAGE -> {
                         Text(
-                            "Visitors see an offline page instead of an error.",
+                            stringResource(R.string.mon_rd_visitors),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         OutlinedButton(onClick = { showPagePicker = true }, modifier = Modifier.fillMaxWidth()) {
-                            Text(if (offlinePageId == null) "Choose offline page" else offlinePageLabel)
+                            Text(if (offlinePageId == null) stringResource(R.string.mon_rd_choose_page) else offlinePageLabel)
                         }
                     }
                 }
@@ -165,12 +169,12 @@ private fun RuleTargetDialog(
                         }
                     )
                 }
-            ) { Text("Add rule") }
+            ) { Text(stringResource(R.string.mon_rd_add)) }
         },
         dismissButton = {
             Row {
-                TextButton(onClick = onBack) { Text("Back") }
-                TextButton(onClick = onDismiss) { Text("Cancel") }
+                TextButton(onClick = onBack) { Text(stringResource(R.string.mon_back)) }
+                TextButton(onClick = onDismiss) { Text(stringResource(R.string.mon_cancel)) }
             }
         }
     )
@@ -179,10 +183,10 @@ private fun RuleTargetDialog(
         RecordPickerDialog(
             types = setOf(record.type ?: RecordType.A),
             filter = { it.state !in BLOCKED_RULE_RECORD_STATES && it.ref() != null && it.ref() != ref },
-            title = "Target record",
+            title = stringResource(R.string.mon_rd_target_record),
             onPick = { domain, picked ->
                 targetRecord = picked
-                targetRecordName = picked.displayName(domain)
+                targetRecordName = picked.displayName(domain, ctx)
                 showRecordPicker = false
             },
             onDismiss = { showRecordPicker = false }

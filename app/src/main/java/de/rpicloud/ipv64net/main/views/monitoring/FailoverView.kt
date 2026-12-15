@@ -1,5 +1,6 @@
 package de.rpicloud.ipv64net.main.views.monitoring
 
+import androidx.compose.ui.res.stringResource
 import de.rpicloud.ipv64net.main.views.common.GroupGap
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -61,7 +62,7 @@ fun FailoverView(navController: NavHostController, mainPadding: PaddingValues) {
         req.notAvailable = null
         req.launch(
             scope,
-            spinner = if (pull || policies != null) null else "Loading...",
+            spinner = if (pull || policies != null) null else ctx.getString(R.string.mon_loading),
             retry = { load(true) },
             planGate = true,
             onFinally = { refreshing = false }
@@ -73,7 +74,7 @@ fun FailoverView(navController: NavHostController, mainPadding: PaddingValues) {
                 availability = FeatureAvailability.Unknown
             }
             if (availability is FeatureAvailability.NotInPlan) {
-                req.notAvailable = "Your plan does not include DNS failover."
+                req.notAvailable = ctx.getString(R.string.mon_fo_plan_missing)
                 return@launch
             }
             policies = FailoverCache.get(ctx, force) { it.failover.list() }
@@ -83,13 +84,14 @@ fun FailoverView(navController: NavHostController, mainPadding: PaddingValues) {
     LaunchedEffect(Unit) { load() }
 
     val canCreate = availability.canCreate
+    val emptyText = stringResource(R.string.mon_fo_empty)
     ScreenScaffold(
         title = Tabs.getLabel(Tab.failover),
         navController = navController,
         mainPadding = mainPadding,
         actions = {
             IconButton(onClick = { navController.navigate(Tabs.getRoute(Tab.offline_pages)) }) {
-                Icon(painter = painterResource(R.drawable.web_asset_off_24px), contentDescription = "Offline pages")
+                Icon(painter = painterResource(R.drawable.web_asset_off_24px), contentDescription = stringResource(R.string.mon_fo_offline_pages))
             }
         },
         fab = {
@@ -105,7 +107,7 @@ fun FailoverView(navController: NavHostController, mainPadding: PaddingValues) {
                     contentColor = if (canCreate) MaterialTheme.colorScheme.onPrimaryContainer
                     else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
                 ) {
-                    Icon(painter = painterResource(R.drawable.add_24px), contentDescription = "New failover policy")
+                    Icon(painter = painterResource(R.drawable.add_24px), contentDescription = stringResource(R.string.mon_fo_new_policy))
                 }
             }
         }
@@ -121,11 +123,11 @@ fun FailoverView(navController: NavHostController, mainPadding: PaddingValues) {
                         Card(modifier = Modifier.fillMaxWidth().padding(bottom = GroupGap)) {
                             Column(modifier = Modifier.padding(16.dp)) {
                                 Text(
-                                    "Plan limit reached (${limit.used} of ${limit.limit} policies)",
+                                    stringResource(R.string.mon_fo_limit, limit.used, limit.limit),
                                     style = MaterialTheme.typography.titleSmall
                                 )
                                 Text(
-                                    "Delete a policy or upgrade your plan to create more.",
+                                    stringResource(R.string.mon_fo_limit_hint),
                                     style = MaterialTheme.typography.bodySmall
                                 )
                             }
@@ -135,7 +137,7 @@ fun FailoverView(navController: NavHostController, mainPadding: PaddingValues) {
                 groupedItemsOrEmpty(
                     items = policies.orEmpty(),
                     loaded = policies != null,
-                    emptyText = "No failover policies yet.",
+                    emptyText = emptyText,
                     key = "policies"
                 ) { policy ->
                     FailoverItemView(policy) {

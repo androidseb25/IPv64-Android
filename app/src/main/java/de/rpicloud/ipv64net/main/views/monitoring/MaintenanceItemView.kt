@@ -1,5 +1,8 @@
 package de.rpicloud.ipv64net.main.views.monitoring
 
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.pluralStringResource
+import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.colorResource
 import de.rpicloud.ipv64net.R
@@ -12,19 +15,22 @@ import java.time.ZoneId
 import java.time.temporal.ChronoUnit
 
 /** Lesbarer Name des Wiederholungsmodus. */
-fun Hc2MaintenanceRepeat?.label(): String = when (this) {
-    Hc2MaintenanceRepeat.DAILY -> "Daily"
-    Hc2MaintenanceRepeat.WEEKLY -> "Weekly"
-    Hc2MaintenanceRepeat.MONTHLY -> "Monthly"
-    else -> "No repeat"
-}
+@Composable
+fun Hc2MaintenanceRepeat?.label(): String = stringResource(
+    when (this) {
+        Hc2MaintenanceRepeat.DAILY -> R.string.mon_mt_daily
+        Hc2MaintenanceRepeat.WEEKLY -> R.string.mon_mt_weekly
+        Hc2MaintenanceRepeat.MONTHLY -> R.string.mon_mt_monthly
+        else -> R.string.mon_mt_norepeat
+    }
+)
 
 /** Zustand eines Wartungsfensters relativ zur aktuellen Zeit. */
-enum class MaintenancePhase(val label: String, val color: Int) {
-    RUNNING("Running", R.color.ipv64_orange),
-    SCHEDULED("Scheduled", R.color.ipv64_teal),
-    ENDED("Ended", R.color.ipv64_gray),
-    INACTIVE("Inactive", R.color.ipv64_gray)
+enum class MaintenancePhase(@StringRes val label: Int, val color: Int) {
+    RUNNING(R.string.mon_mt_running, R.color.ipv64_orange),
+    SCHEDULED(R.string.mon_mt_scheduled, R.color.ipv64_teal),
+    ENDED(R.string.mon_mt_ended, R.color.ipv64_gray),
+    INACTIVE(R.string.mon_mt_inactive, R.color.ipv64_gray)
 }
 
 fun Hc2Maintenance.phase(nowMs: Long = System.currentTimeMillis()): MaintenancePhase {
@@ -70,15 +76,15 @@ fun MaintenanceItemView(item: Hc2Maintenance, onClick: () -> Unit) {
     val end = item.endAt?.formatMinute() ?: "–"
     val details = buildList {
         if (item.repeat != null && item.repeat != Hc2MaintenanceRepeat.NONE) {
-            add(item.repeat.label() + (item.repeatUntil?.let { " until ${it.formatMinute()}" } ?: ""))
+            add(item.repeatUntil?.let { stringResource(R.string.mon_mt_until, item.repeat.label(), it.formatMinute()) } ?: item.repeat.label())
         }
-        add(if (item.tokens.isEmpty()) "All checks" else "${item.tokens.size} selected check(s)")
-        if (!item.nodeId.isNullOrBlank()) add("Managed by a node")
+        add(if (item.tokens.isEmpty()) stringResource(R.string.mon_mt_all_checks) else pluralStringResource(R.plurals.mon_mt_selected, item.tokens.size, item.tokens.size))
+        if (!item.nodeId.isNullOrBlank()) add(stringResource(R.string.mon_mt_managed))
     }
     ListRow(
-        title = item.name.orEmpty().ifBlank { "(unnamed)" },
-        subtitle = "$start – $end\n" + details.joinToString(" · "),
-        trailing = { StatusChip(phase.label, colorResource(phase.color)) },
+        title = item.name.orEmpty().ifBlank { stringResource(R.string.mon_unnamed) },
+        subtitle = stringResource(R.string.mon_mt_range, start, end) + "\n" + details.joinToString(" · "),
+        trailing = { StatusChip(stringResource(phase.label), colorResource(phase.color)) },
         onClick = onClick
     )
 }

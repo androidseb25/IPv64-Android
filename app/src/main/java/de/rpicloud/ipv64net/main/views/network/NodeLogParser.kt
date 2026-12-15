@@ -42,8 +42,8 @@ fun parseNodeLogLine(line: String): NodeLogEntry? {
     return NodeLogEntry(fields["time"], fields["level"]?.uppercase(), fields["module"], fields["msg"])
 }
 
-private val clockFormat = DateTimeFormatter.ofPattern("HH:mm:ss")
+private val clockFormat = DateTimeFormatter.ofLocalizedTime(java.time.format.FormatStyle.MEDIUM)
 
-/** ISO-Zeitstempel → lokale Uhrzeit HH:mm:ss; null, wenn nicht lesbar. */
+/** ISO-Zeitstempel → lokale Uhrzeit (Gerätesprache); null, wenn nicht lesbar. */
 fun nodeLogClock(iso: String?): String? =
     runCatching { clockFormat.format(OffsetDateTime.parse(iso).toInstant().atZone(ZoneId.systemDefault())) }.getOrNull()

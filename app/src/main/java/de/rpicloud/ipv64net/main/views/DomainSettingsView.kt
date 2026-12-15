@@ -1,6 +1,8 @@
 package de.rpicloud.ipv64net.main.views
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.annotation.StringRes
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.layout.fillMaxSize
@@ -43,14 +45,15 @@ import de.sr.ipv64.model.DomainDetail
 import de.sr.ipv64.model.IgnoreFamily
 
 // Plausibilitätsprüfung für ein IPv6-Präfix wie 2001:db8:1234:5600::/56 (leer = aus)
-private fun ipv6PrefixError(s: String): String? {
+@StringRes
+private fun ipv6PrefixError(s: String): Int? {
     val t = s.trim()
     if (t.isEmpty()) return null
     val addr = t.substringBefore('/')
     val len = t.substringAfter('/', "")
     val addrOk = addr.contains(':') && addr.all { it.isDigit() || it in 'a'..'f' || it in 'A'..'F' || it == ':' }
     val lenOk = len.isEmpty() || (len.toIntOrNull()?.let { it in 1..128 } ?: false)
-    return if (addrOk && lenOk) null else "Expected e.g. 2001:db8:1234:5600::/56"
+    return if (addrOk && lenOk) null else R.string.dom_prefix_expected
 }
 
 /**
@@ -105,7 +108,7 @@ fun DomainSettingsView(navController: NavHostController, mainPadding: PaddingVal
             navController.popBackStack()
             return
         }
-        req.launch(scope, spinner = "Saving...") {
+        req.launch(scope, spinner = ctx.getString(R.string.dom_saving)) {
             val result = ipv64Retrying {
                 IPv64Client.get(ctx).domains.update(domain, wildcard = newWildcard, ignore = newIgnore, ipv6Prefix = newPrefix)
             }
@@ -125,12 +128,12 @@ fun DomainSettingsView(navController: NavHostController, mainPadding: PaddingVal
         mainPadding = mainPadding,
         actions = {
             IconButton(onClick = { save() }, enabled = original != null && prefixError == null && !req.isBusy) {
-                Icon(painter = painterResource(id = R.drawable.save_24px), contentDescription = "Save")
+                Icon(painter = painterResource(id = R.drawable.save_24px), contentDescription = stringResource(R.string.dom_save))
             }
         }
     ) {
         if (domain.isEmpty()) {
-            EmptyState("No domain selected.")
+            EmptyState(stringResource(R.string.dom_no_domain_selected))
         } else LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(16.dp),
@@ -141,40 +144,39 @@ fun DomainSettingsView(navController: NavHostController, mainPadding: PaddingVal
             }
             if (original != null) {
                 item {
-                    FormSection("Wildcard") {
+                    FormSection(stringResource(R.string.dom_wildcard)) {
                         FormSwitchRow(
-                            label = "Wildcard records",
+                            label = stringResource(R.string.dom_wildcard_records),
                             checked = wildcard,
                             onChange = { wildcard = it },
-                            supporting = "Also resolve *.$domain to the records of the domain."
+                            supporting = stringResource(R.string.dom_wildcard_supporting, domain)
                         )
                     }
                 }
                 item {
-                    FormSection("DynDNS updates") {
+                    FormSection(stringResource(R.string.dom_dyndns_updates)) {
                         FormDropdown(
-                            label = "Ignored address family",
+                            label = stringResource(R.string.dom_ignored_family),
                             value = ignore,
                             options = IgnoreFamily.entries.toList(),
                             labelOf = { it.label },
                             onSelect = { ignore = it }
                         )
                         Text(
-                            "Updates of the ignored family are not applied (e.g. ignore IPv6 if your router " +
-                                    "reports an unwanted address).",
+                            stringResource(R.string.dom_ignored_family_hint),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 }
                 item {
-                    FormSection("IPv6 prefix") {
+                    FormSection(stringResource(R.string.dom_ipv6_prefix)) {
                         FormTextField(
-                            label = "Fixed IPv6 prefix",
+                            label = stringResource(R.string.dom_fixed_ipv6_prefix),
                             value = ipv6Prefix,
                             onValue = { ipv6Prefix = it.trim() },
                             placeholder = "2001:db8:1234:5600::/56",
-                            supporting = prefixError ?: "Combined with the interface IDs of your records. Empty = off."
+                            supporting = stringResource(prefixError ?: R.string.dom_prefix_supporting)
                         )
                     }
                 }

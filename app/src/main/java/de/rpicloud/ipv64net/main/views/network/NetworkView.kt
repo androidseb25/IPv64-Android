@@ -1,5 +1,7 @@
 package de.rpicloud.ipv64net.main.views.network
 
+import de.rpicloud.ipv64net.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -98,12 +100,12 @@ fun NetworkView(navController: NavHostController, mainPadding: PaddingValues) {
 
     // IP-Feld prüft lokal und öffnet danach die IP-Auskunft, die die Abfrage selbst ausführt
     var ip by rememberSaveable { mutableStateOf("") }
-    var ipError by remember { mutableStateOf<String?>(null) }
+    var ipError by remember { mutableStateOf<Int?>(null) }
 
     fun submitIp() {
         val value = normalizeIpInput(ip)
         if (!isValidIp(value)) {
-            ipError = "Enter a valid IPv4 or IPv6 address."
+            ipError = R.string.net_net_ip_err
             return
         }
         ipError = null
@@ -111,8 +113,8 @@ fun NetworkView(navController: NavHostController, mainPadding: PaddingValues) {
     }
 
     fun planSubtitle(feature: PlanFeature, default: String): String = when (me.availability(feature)) {
-        FeatureAvailability.NotInPlan -> "Not available on your plan"
-        is FeatureAvailability.LimitReached -> "$default · limit reached"
+        FeatureAvailability.NotInPlan -> ctx.getString(R.string.net_net_not_in_plan)
+        is FeatureAvailability.LimitReached -> ctx.getString(R.string.net_net_limit_reached, default)
         else -> default
     }
 
@@ -121,20 +123,20 @@ fun NetworkView(navController: NavHostController, mainPadding: PaddingValues) {
     val sections = listOf(
         HubSection(
             tab = Tab.nodes,
-            subtitle = "Node64 devices for local checks",
+            subtitle = stringResource(R.string.net_net_nodes_sub),
             badge = (nodes != null || directTotal > 0).takeIf { it }?.let {
-                "${(nodes?.online ?: 0) + directOnline} / ${(nodes?.total ?: 0) + directTotal} online"
+                stringResource(R.string.net_net_online_badge, (nodes?.online ?: 0) + directOnline, (nodes?.total ?: 0) + directTotal)
             }
         ),
         HubSection(
             tab = Tab.cdn,
-            subtitle = planSubtitle(PlanFeature.CDN, "Reverse proxy and TLS for your domains"),
+            subtitle = planSubtitle(PlanFeature.CDN, stringResource(R.string.net_net_cdn_sub)),
             badge = account?.usage?.cdnDomains?.takeIf { account.availability(PlanFeature.CDN) != FeatureAvailability.NotInPlan }
                 ?.usageText()
         ),
         HubSection(
             tab = Tab.dns64,
-            subtitle = planSubtitle(PlanFeature.DNS64, "Private DNS resolvers with filtering"),
+            subtitle = planSubtitle(PlanFeature.DNS64, stringResource(R.string.net_net_dns64_sub)),
             badge = account?.usage?.dns64Clients?.takeIf { account.availability(PlanFeature.DNS64) != FeatureAvailability.NotInPlan }
                 ?.usageText()
         )
@@ -142,17 +144,17 @@ fun NetworkView(navController: NavHostController, mainPadding: PaddingValues) {
 
     // Security-Bereich (ehemals eigener Tab): keine Anfragen; Tab.threat_lookup bleibt über das IP-Feld erreichbar
     val securitySections = listOf(
-        HubSection(Tab.threat_watch, subtitle = "Get alerts about attackers in your networks"),
-        HubSection(Tab.threat_stats, subtitle = "Attacks, ports and rankings of the Honeypot64 network"),
-        HubSection(Tab.password_check, subtitle = "Was a password used in attacks? Stays on your device"),
-        HubSection(Tab.honeypot, subtitle = "Your sensors, contribution and blocklist token")
-    ).map { it.copy(group = "Security") }
+        HubSection(Tab.threat_watch, subtitle = stringResource(R.string.net_net_threat_watch)),
+        HubSection(Tab.threat_stats, subtitle = stringResource(R.string.net_net_threat_stats)),
+        HubSection(Tab.password_check, subtitle = stringResource(R.string.net_net_password)),
+        HubSection(Tab.honeypot, subtitle = stringResource(R.string.net_net_honeypot))
+    ).map { it.copy(group = stringResource(R.string.net_net_group_security)) }
 
     HubScreen(
         title = Tabs.getLabel(Tab.network),
         navController = navController,
         mainPadding = mainPadding,
-        sections = sections.map { it.copy(group = "Network") } + securitySections,
+        sections = sections.map { it.copy(group = stringResource(R.string.net_net_group_network)) } + securitySections,
         refreshing = refreshing,
         onRefresh = { load(force = true, pull = true) },
         header = {
@@ -160,12 +162,12 @@ fun NetworkView(navController: NavHostController, mainPadding: PaddingValues) {
                 SearchField(
                     value = ip,
                     onValueChange = { ip = it; ipError = null },
-                    placeholder = "Look up an IP address",
+                    placeholder = stringResource(R.string.net_net_ip_placeholder),
                     onSearch = { submitIp() },
                     isError = ipError != null,
-                    supportingText = ipError,
+                    supportingText = ipError?.let { stringResource(it) },
                     keyboardType = KeyboardType.Uri,
-                    submitContentDescription = "Look up"
+                    submitContentDescription = stringResource(R.string.net_net_lookup)
                 )
             }
         }

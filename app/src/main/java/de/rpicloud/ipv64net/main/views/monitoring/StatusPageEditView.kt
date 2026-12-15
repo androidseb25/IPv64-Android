@@ -1,5 +1,6 @@
 package de.rpicloud.ipv64net.main.views.monitoring
 
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -132,10 +133,10 @@ fun StatusPageEditView(navController: NavHostController, mainPadding: PaddingVal
 
     fun validate(): Boolean {
         errors.clear()
-        if (name.isBlank()) errors["name"] = "Please enter a title."
+        if (name.isBlank()) errors["name"] = ctx.getString(R.string.mon_se_title_req)
         val s = slug.trim()
-        if (s.isNotEmpty() && !SLUG_REGEX.matches(s)) errors["slug"] = "3 to 128 characters: letters and digits only."
-        if (passwordMode == PasswordMode.SET && password.isBlank()) errors["password"] = "Please enter a password."
+        if (s.isNotEmpty() && !SLUG_REGEX.matches(s)) errors["slug"] = ctx.getString(R.string.mon_se_slug)
+        if (passwordMode == PasswordMode.SET && password.isBlank()) errors["password"] = ctx.getString(R.string.mon_se_pwd_req)
         return errors.isEmpty()
     }
 
@@ -145,11 +146,11 @@ fun StatusPageEditView(navController: NavHostController, mainPadding: PaddingVal
             val info = "${e.code.orEmpty()} ${e.detail.orEmpty()}".lowercase()
             // Konflikt nur dem Adressfeld zuordnen, wenn Feld/Code darauf hinweisen; sonst Servertext im Dialog
             if (e.isConflict && (field == "slug" || (field == null && (info.contains("slug") || info.contains("address"))))) {
-                errors["slug"] = e.detail?.takeIf { it.isNotBlank() } ?: "This address is already taken."
+                errors["slug"] = e.detail?.takeIf { it.isNotBlank() } ?: ctx.getString(R.string.mon_se_taken)
                 return true
             }
             if ((e.isValidationError || e.isConflict) && field != null && field in STATUS_PAGE_FIELDS) {
-                errors[field] = e.detail ?: "Invalid value."
+                errors[field] = e.detail ?: ctx.getString(R.string.mon_me_invalid)
                 return true
             }
         }
@@ -165,7 +166,7 @@ fun StatusPageEditView(navController: NavHostController, mainPadding: PaddingVal
             PasswordMode.SET -> password
             PasswordMode.REMOVE -> ""
         }
-        req.launch(scope, spinner = "Saving...", onError = ::handleError) {
+        req.launch(scope, spinner = ctx.getString(R.string.mon_save_progress), onError = ::handleError) {
             if (orig == null) {
                 monitoringCall(ctx) {
                     it.statusPages.create(
@@ -204,7 +205,7 @@ fun StatusPageEditView(navController: NavHostController, mainPadding: PaddingVal
 
     fun delete() {
         val pid = id ?: return
-        req.launch(scope, spinner = "Deleting...") {
+        req.launch(scope, spinner = ctx.getString(R.string.mon_deleting)) {
             monitoringCall(ctx) { it.statusPages.delete(pid) }
             StatusPageCache.invalidate()
             navController.popBackStack()
@@ -220,6 +221,7 @@ fun StatusPageEditView(navController: NavHostController, mainPadding: PaddingVal
         }
     }
 
+    val designLabels = (1..4).associateWith { stringResource(R.string.mon_se_design_n, it) }
     if (passwordMode == PasswordMode.SET) SecureWindowEffect()
 
     ScreenScaffold(Tabs.getLabel(Tab.status_page_edit), navController, mainPadding) {
@@ -235,89 +237,88 @@ fun StatusPageEditView(navController: NavHostController, mainPadding: PaddingVal
         ) {
             val url = original?.url?.takeIf { it.isNotBlank() }
             if (url != null) {
-                FormSection("Public URL") {
-                    InfoRow("Public URL", url, copyable = true)
+                FormSection(stringResource(R.string.mon_se_url)) {
+                    InfoRow(stringResource(R.string.mon_se_url), url, copyable = true)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(onClick = { openUrl(ctx, url) }) { Text("Open") }
-                        OutlinedButton(onClick = { copyText(ctx, "Status page URL", url) }) { Text("Copy") }
-                        OutlinedButton(onClick = { shareText(ctx, url, name.ifBlank { null }) }) { Text("Share") }
+                        OutlinedButton(onClick = { openUrl(ctx, url) }) { Text(stringResource(R.string.mon_se_open)) }
+                        OutlinedButton(onClick = { copyText(ctx, ctx.getString(R.string.mon_se_clip), url) }) { Text(stringResource(R.string.mon_se_copy)) }
+                        OutlinedButton(onClick = { shareText(ctx, url, name.ifBlank { null }) }) { Text(stringResource(R.string.mon_se_share)) }
                     }
                 }
             }
 
-            FormSection("General") {
-                FormTextField("Title", name, { name = it; errors.remove("name") }, supporting = errors["name"])
+            FormSection(stringResource(R.string.mon_se_general)) {
+                FormTextField(stringResource(R.string.mon_se_t), name, { name = it; errors.remove("name") }, supporting = errors["name"])
                 FormTextField(
-                    "Description", description, { description = it; errors.remove("description") },
-                    singleLine = false, minLines = 2, supporting = errors["description"] ?: "Optional."
+                    stringResource(R.string.mon_se_desc), description, { description = it; errors.remove("description") },
+                    singleLine = false, minLines = 2, supporting = errors["description"] ?: stringResource(R.string.mon_me_optional)
                 )
                 FormTextField(
-                    "Address", slug, { slug = it.filter { c -> c.isLetterOrDigit() }; errors.remove("slug") },
-                    supporting = errors["slug"] ?: if (isEdit) "Changing the address changes the public URL."
-                    else "Optional; letters and digits (3 to 128). Leave empty for a random address."
+                    stringResource(R.string.mon_se_addr), slug, { slug = it.filter { c -> c.isLetterOrDigit() }; errors.remove("slug") },
+                    supporting = errors["slug"] ?: stringResource(if (isEdit) R.string.mon_se_addr_edit else R.string.mon_se_addr_new)
                 )
                 FormDropdown(
-                    label = "Design", value = design, options = listOf(1, 2, 3, 4),
-                    labelOf = { "Design $it" }, onSelect = { design = it }
+                    label = stringResource(R.string.mon_se_design), value = design, options = listOf(1, 2, 3, 4),
+                    labelOf = { designLabels[it].orEmpty() }, onSelect = { design = it }
                 )
                 FormSwitchRow(
-                    "Auto refresh", autorefresh, { autorefresh = it },
-                    supporting = "The page reloads itself regularly."
+                    stringResource(R.string.mon_se_refresh), autorefresh, { autorefresh = it },
+                    supporting = stringResource(R.string.mon_se_refresh_d)
                 )
             }
 
-            FormSection("Access") {
+            FormSection(stringResource(R.string.mon_se_access)) {
                 Text(
-                    if (protectedNow) "This page is protected by a password." else "This page is public.",
+                    stringResource(if (protectedNow) R.string.mon_se_protected else R.string.mon_se_is_public),
                     style = MaterialTheme.typography.bodyMedium
                 )
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FilterChip(
                         selected = passwordMode == PasswordMode.KEEP,
                         onClick = { passwordMode = PasswordMode.KEEP; password = ""; errors.remove("password") },
-                        label = { Text(if (protectedNow) "Keep password" else "Public") }
+                        label = { Text(stringResource(if (protectedNow) R.string.mon_se_keep else R.string.mon_sp_public)) }
                     )
                     FilterChip(
                         selected = passwordMode == PasswordMode.SET,
                         onClick = { passwordMode = PasswordMode.SET },
-                        label = { Text(if (protectedNow) "Change password" else "Set password") }
+                        label = { Text(stringResource(if (protectedNow) R.string.mon_se_change else R.string.mon_se_set)) }
                     )
                     if (protectedNow) {
                         FilterChip(
                             selected = passwordMode == PasswordMode.REMOVE,
                             onClick = { passwordMode = PasswordMode.REMOVE; password = ""; errors.remove("password") },
-                            label = { Text("Remove password") }
+                            label = { Text(stringResource(R.string.mon_se_remove)) }
                         )
                     }
                 }
                 if (passwordMode == PasswordMode.SET) {
                     FormTextField(
-                        "New password", password, { password = it; errors.remove("password") },
+                        stringResource(R.string.mon_se_new_pwd), password, { password = it; errors.remove("password") },
                         secret = true, visualTransformation = PasswordVisualTransformation(),
                         supporting = errors["password"]
                     )
                 }
             }
 
-            FormSection("Healthchecks") {
+            FormSection(stringResource(R.string.mon_se_hcs)) {
                 if (tokens.isEmpty()) {
-                    Text("No checks selected.", style = MaterialTheme.typography.bodyMedium)
+                    Text(stringResource(R.string.mon_se_none), style = MaterialTheme.typography.bodyMedium)
                 } else {
                     tokens.forEachIndexed { index, token ->
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
-                                checkNames[token]?.takeIf { it.isNotBlank() } ?: unknownCheckLabel(token),
+                                checkNames[token]?.takeIf { it.isNotBlank() } ?: unknownCheckLabel(ctx, token),
                                 style = MaterialTheme.typography.bodyMedium,
                                 modifier = Modifier.weight(1f)
                             )
                             IconButton(onClick = { moveToken(index, -1) }, enabled = index > 0) {
-                                Icon(painterResource(R.drawable.arrow_upward_24px), contentDescription = "Move up")
+                                Icon(painterResource(R.drawable.arrow_upward_24px), contentDescription = stringResource(R.string.mon_se_up))
                             }
                             IconButton(onClick = { moveToken(index, 1) }, enabled = index < tokens.lastIndex) {
-                                Icon(painterResource(R.drawable.arrow_downward_24px), contentDescription = "Move down")
+                                Icon(painterResource(R.drawable.arrow_downward_24px), contentDescription = stringResource(R.string.mon_se_down))
                             }
                             IconButton(onClick = { tokens = ArrayList(tokens.filterIndexed { i, _ -> i != index }) }) {
-                                Icon(painterResource(R.drawable.close_24px), contentDescription = "Remove")
+                                Icon(painterResource(R.drawable.close_24px), contentDescription = stringResource(R.string.mon_remove))
                             }
                         }
                     }
@@ -326,19 +327,19 @@ fun StatusPageEditView(navController: NavHostController, mainPadding: PaddingVal
                     Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                 }
                 OutlinedButton(onClick = { showPicker = true }, modifier = Modifier.fillMaxWidth()) {
-                    Text(if (tokens.isEmpty()) "Add checks" else "Add or remove checks")
+                    Text(stringResource(if (tokens.isEmpty()) R.string.mon_se_add else R.string.mon_se_add_rm))
                 }
             }
 
             Button(onClick = { save() }, enabled = !req.isBusy, modifier = Modifier.fillMaxWidth()) {
-                Text(if (isEdit) "Save" else "Create")
+                Text(stringResource(if (isEdit) R.string.mon_save else R.string.mon_se_create))
             }
             if (isEdit) {
                 OutlinedButton(
                     onClick = { showDelete = true },
                     colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
                     modifier = Modifier.fillMaxWidth()
-                ) { Text("Delete") }
+                ) { Text(stringResource(R.string.mon_delete)) }
             }
         }
     }
@@ -359,9 +360,9 @@ fun StatusPageEditView(navController: NavHostController, mainPadding: PaddingVal
     }
     if (showDelete) {
         ConfirmDialog(
-            title = "Delete status page?",
-            text = "\"${name.ifBlank { "This page" }}\" and its public URL will be removed.",
-            confirmLabel = "Delete",
+            title = stringResource(R.string.mon_se_del_title),
+            text = stringResource(R.string.mon_se_del_text, name.ifBlank { stringResource(R.string.mon_se_this_page) }),
+            confirmLabel = stringResource(R.string.mon_delete),
             destructive = true,
             onConfirm = { showDelete = false; delete() },
             onDismiss = { showDelete = false }

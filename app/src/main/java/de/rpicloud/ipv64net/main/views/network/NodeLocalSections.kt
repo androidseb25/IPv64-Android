@@ -1,5 +1,6 @@
 package de.rpicloud.ipv64net.main.views.network
 
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -54,32 +55,30 @@ fun NodeStatus.dnsModule(): ModuleStatus? = modules.firstOrNull { it.name.equals
 // Intervall der automatischen Aktualisierung (nur solange der Screen RESUMED ist)
 const val REFRESH_MS = 5_000L
 
-const val LOST_TEXT = "Connection lost — retrying…"
-
 class LiveInfo(val resumed: Boolean, val failing: Boolean, val lastOk: Long)
 
 // Live-Zustand der lokalen Verbindung als Chip: Pausiert (Screen nicht sichtbar) / Offline (letzter Tick fehlgeschlagen) / Live
 @Composable
 fun LiveInfo.chip(): Pair<String, Color> = when {
-    lastOk == 0L -> "Connecting" to colorResource(R.color.ipv64_gray)
-    !resumed -> "Paused" to colorResource(R.color.ipv64_gray)
-    failing -> "Offline" to MaterialTheme.colorScheme.error
-    else -> "Live" to colorResource(R.color.ipv64_green)
+    lastOk == 0L -> stringResource(R.string.net_live_connecting) to colorResource(R.color.ipv64_gray)
+    !resumed -> stringResource(R.string.net_live_paused) to colorResource(R.color.ipv64_gray)
+    failing -> stringResource(R.string.net_offline) to MaterialTheme.colorScheme.error
+    else -> stringResource(R.string.net_live_live) to colorResource(R.color.ipv64_green)
 }
 
 // Uhr nur hier gelesen: pro Sekunde wird nur diese Zeile neu gezeichnet
 @Composable
 fun UpdatedText(lastOk: Long, clock: State<Long>) {
     val sec = ((clock.value - lastOk) / 1000).coerceAtLeast(0)
-    GroupText(if (sec < 2) "Updated just now" else "Updated ${sec.formatDuration()} ago")
+    GroupText(if (sec < 2) stringResource(R.string.net_live_updated_now) else stringResource(R.string.net_live_updated_ago, sec.formatDuration()))
 }
 
 @Composable
 fun LocalModuleRow(m: ModuleStatus, busy: Boolean, onOpen: (() -> Unit)? = null, onToggle: (Boolean) -> Unit) {
     val (label, color) = when {
-        m.enabled == false -> "Disabled" to R.color.ipv64_gray
-        m.running == true -> "Running" to R.color.ipv64_green
-        else -> "Not running" to R.color.ipv64_orange
+        m.enabled == false -> R.string.net_mod_disabled to R.color.ipv64_gray
+        m.running == true -> R.string.net_mod_running to R.color.ipv64_green
+        else -> R.string.net_mod_not_running to R.color.ipv64_orange
     }
     ListRow(
         title = m.name ?: "–",
@@ -88,7 +87,7 @@ fun LocalModuleRow(m: ModuleStatus, busy: Boolean, onOpen: (() -> Unit)? = null,
         showChevron = onOpen != null,
         trailing = {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                StatusChip(label, colorResource(color))
+                StatusChip(stringResource(label), colorResource(color))
                 Switch(checked = m.enabled == true, onCheckedChange = onToggle, enabled = !busy && m.name != null)
             }
         }
@@ -103,8 +102,8 @@ private const val LOG_PREVIEW = 5
 fun NodeLogsGroup(lines: List<String>) {
     var all by remember { mutableStateOf(false) }
     var raw by remember { mutableStateOf(emptySet<String>()) }
-    ListGroup(title = "Logs") {
-        if (lines.isEmpty()) GroupText("No log lines.")
+    ListGroup(title = stringResource(R.string.net_logs)) {
+        if (lines.isEmpty()) GroupText(stringResource(R.string.net_logs_none))
         (if (all) lines else lines.take(LOG_PREVIEW)).forEachIndexed { i, line ->
             if (i > 0) GroupDivider()
             NodeLogLine(line, showRaw = line in raw) { raw = if (line in raw) raw - line else raw + line }
@@ -112,7 +111,7 @@ fun NodeLogsGroup(lines: List<String>) {
         if (lines.size > LOG_PREVIEW) {
             GroupDivider()
             ListRow(
-                title = if (all) "Show fewer logs" else "Show all logs",
+                title = if (all) stringResource(R.string.net_logs_fewer) else stringResource(R.string.net_logs_all),
                 showChevron = false,
                 trailing = {
                     Icon(painter = painterResource(if (all) R.drawable.expand_less_24px else R.drawable.expand_more_24px), contentDescription = null)

@@ -1,5 +1,7 @@
 package de.rpicloud.ipv64net.main.views.monitoring
 
+import de.rpicloud.ipv64net.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -122,17 +124,17 @@ fun MaintenanceEditView(navController: NavHostController, mainPadding: PaddingVa
 
     fun validate(): Boolean {
         errors.clear()
-        if (name.isBlank()) errors["name"] = "Please enter a name."
+        if (name.isBlank()) errors["name"] = ctx.getString(R.string.mon_me_name)
         val s = start
         val e = end
-        if (s == null) errors["start_at"] = "Please select a start."
-        if (e == null) errors["end_at"] = "Please select an end."
-        if (s != null && e != null && e <= s) errors["end_at"] = "The end must be after the start."
+        if (s == null) errors["start_at"] = ctx.getString(R.string.mon_me_start)
+        if (e == null) errors["end_at"] = ctx.getString(R.string.mon_me_end)
+        if (s != null && e != null && e <= s) errors["end_at"] = ctx.getString(R.string.mon_me_end_after)
         val until = repeatUntil
         if (repeat != Hc2MaintenanceRepeat.NONE && until != null && s != null && until <= s) {
-            errors["repeat_until"] = "Must be after the start."
+            errors["repeat_until"] = ctx.getString(R.string.mon_me_until_after)
         }
-        if (limitToChecks && tokens.isEmpty()) errors["tokens"] = "Select at least one check or use all checks."
+        if (limitToChecks && tokens.isEmpty()) errors["tokens"] = ctx.getString(R.string.mon_me_tokens)
         return errors.isEmpty()
     }
 
@@ -140,7 +142,7 @@ fun MaintenanceEditView(navController: NavHostController, mainPadding: PaddingVa
         if (e is IPv64ApiException && (e.isValidationError || e.isConflict)) {
             val field = e.field
             if (field != null && field in MAINTENANCE_FIELDS) {
-                errors[field] = e.detail ?: "Invalid value."
+                errors[field] = e.detail ?: ctx.getString(R.string.mon_me_invalid)
                 return true
             }
         }
@@ -155,7 +157,7 @@ fun MaintenanceEditView(navController: NavHostController, mainPadding: PaddingVa
         val effectiveTokens = if (limitToChecks) tokens else emptyList()
         val effectiveUntil = if (repeat != Hc2MaintenanceRepeat.NONE) repeatUntil else null
         val orig = original
-        req.launch(scope, spinner = "Saving...", onError = ::handleError) {
+        req.launch(scope, spinner = ctx.getString(R.string.mon_save_progress), onError = ::handleError) {
             if (orig == null) {
                 monitoringCall(ctx) {
                     it.hc2.maintenance.create(
@@ -188,13 +190,14 @@ fun MaintenanceEditView(navController: NavHostController, mainPadding: PaddingVa
 
     fun delete() {
         val mid = original?.id ?: return
-        req.launch(scope, spinner = "Deleting...") {
+        req.launch(scope, spinner = ctx.getString(R.string.mon_deleting)) {
             monitoringCall(ctx) { it.hc2.maintenance.delete(mid) }
             MaintenanceCache.invalidate()
             navController.popBackStack()
         }
     }
 
+    val repeatLabels = Hc2MaintenanceRepeat.entries.associateWith { it.label() }
     ScreenScaffold(Tabs.getLabel(Tab.maintenance_edit), navController, mainPadding) {
         if (!initialized) return@ScreenScaffold
         Column(
@@ -208,68 +211,68 @@ fun MaintenanceEditView(navController: NavHostController, mainPadding: PaddingVa
             if (nodeManaged) {
                 Card(modifier = Modifier.fillMaxWidth()) {
                     Text(
-                        "This maintenance window is managed by a node and cannot be changed here.",
+                        stringResource(R.string.mon_me_managed),
                         style = MaterialTheme.typography.bodyMedium,
                         modifier = Modifier.padding(16.dp)
                     )
                 }
             }
-            FormSection("General") {
+            FormSection(stringResource(R.string.mon_me_general)) {
                 FormTextField(
-                    "Name", name, { name = it; errors.remove("name") },
+                    stringResource(R.string.mon_name), name, { name = it; errors.remove("name") },
                     enabled = !nodeManaged,
                     supporting = errors["name"]
                 )
                 FormSwitchRow(
-                    "Active", active, { active = it },
-                    supporting = "Inactive windows do not pause any alerts.",
+                    stringResource(R.string.mon_me_active), active, { active = it },
+                    supporting = stringResource(R.string.mon_me_active_d),
                     enabled = !nodeManaged
                 )
             }
 
-            FormSection("Schedule") {
+            FormSection(stringResource(R.string.mon_me_schedule)) {
                 DateTimeField(
-                    "Start", start, { start = it; errors.remove("start_at") },
+                    stringResource(R.string.mon_me_s), start, { start = it; errors.remove("start_at") },
                     enabled = !nodeManaged, error = errors["start_at"],
-                    supporting = "Times use your device time zone."
+                    supporting = stringResource(R.string.mon_me_tz)
                 )
                 DateTimeField(
-                    "End", end, { end = it; errors.remove("end_at") },
+                    stringResource(R.string.mon_me_e), end, { end = it; errors.remove("end_at") },
                     enabled = !nodeManaged, error = errors["end_at"]
                 )
                 FormDropdown(
-                    label = "Repeat",
+                    label = stringResource(R.string.mon_me_repeat),
                     value = repeat,
                     options = Hc2MaintenanceRepeat.entries,
-                    labelOf = { it.label() },
+                    labelOf = { repeatLabels[it].orEmpty() },
                     onSelect = { repeat = it },
                     enabled = !nodeManaged
                 )
                 if (repeat != Hc2MaintenanceRepeat.NONE) {
                     val locked = original?.repeatUntil != null
                     DateTimeField(
-                        "Repeat until", repeatUntil, { repeatUntil = it; errors.remove("repeat_until") },
+                        stringResource(R.string.mon_me_repeat_until), repeatUntil, { repeatUntil = it; errors.remove("repeat_until") },
                         enabled = !nodeManaged,
                         clearable = !locked,
                         error = errors["repeat_until"],
-                        supporting = if (locked) "A repeat limit can be changed but not removed." else "Optional."
+                        supporting = stringResource(if (locked) R.string.mon_me_locked else R.string.mon_me_optional)
                     )
                 }
             }
 
-            FormSection("Scope") {
+            FormSection(stringResource(R.string.mon_me_scope)) {
                 FormSwitchRow(
-                    "Only selected checks", limitToChecks, { limitToChecks = it; errors.remove("tokens") },
-                    supporting = if (limitToChecks) "Only the selected checks are paused." else "All checks are paused.",
+                    stringResource(R.string.mon_me_only_sel), limitToChecks, { limitToChecks = it; errors.remove("tokens") },
+                    supporting = stringResource(if (limitToChecks) R.string.mon_me_only_sel_d else R.string.mon_me_all_paused),
                     enabled = !nodeManaged
                 )
                 if (limitToChecks) {
                     if (tokens.isEmpty()) {
-                        Text("No checks selected.", style = MaterialTheme.typography.bodyMedium)
+                        Text(stringResource(R.string.mon_me_none_sel), style = MaterialTheme.typography.bodyMedium)
                     } else {
                         tokens.forEach { t ->
                             Text(
-                                checkNames[t]?.takeIf { it.isNotBlank() } ?: unknownCheckLabel(t),
+                                checkNames[t]?.takeIf { it.isNotBlank() } ?: unknownCheckLabel(ctx, t),
                                 style = MaterialTheme.typography.bodyMedium
                             )
                         }
@@ -281,20 +284,20 @@ fun MaintenanceEditView(navController: NavHostController, mainPadding: PaddingVa
                         onClick = { showPicker = true },
                         enabled = !nodeManaged,
                         modifier = Modifier.fillMaxWidth()
-                    ) { Text(if (tokens.isEmpty()) "Select checks" else "Change selection") }
+                    ) { Text(stringResource(if (tokens.isEmpty()) R.string.mon_me_select_checks else R.string.mon_me_change)) }
                 }
             }
 
             if (!nodeManaged) {
                 Button(onClick = { save() }, enabled = !req.isBusy, modifier = Modifier.fillMaxWidth()) {
-                    Text(if (isEdit) "Save" else "Create")
+                    Text(stringResource(if (isEdit) R.string.mon_save else R.string.mon_me_create))
                 }
                 if (isEdit) {
                     OutlinedButton(
                         onClick = { showDelete = true },
                         colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
                         modifier = Modifier.fillMaxWidth()
-                    ) { Text("Delete") }
+                    ) { Text(stringResource(R.string.mon_delete)) }
                 }
             }
         }
@@ -315,9 +318,9 @@ fun MaintenanceEditView(navController: NavHostController, mainPadding: PaddingVa
     }
     if (showDelete) {
         ConfirmDialog(
-            title = "Delete maintenance window?",
-            text = "\"${name.ifBlank { "This window" }}\" will be removed. Alerts are no longer paused by it.",
-            confirmLabel = "Delete",
+            title = stringResource(R.string.mon_me_del_title),
+            text = stringResource(R.string.mon_me_del_text, name.ifBlank { stringResource(R.string.mon_me_this_window) }),
+            confirmLabel = stringResource(R.string.mon_delete),
             destructive = true,
             onConfirm = { showDelete = false; delete() },
             onDismiss = { showDelete = false }

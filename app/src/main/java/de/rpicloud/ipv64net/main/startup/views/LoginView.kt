@@ -48,6 +48,8 @@ import de.rpicloud.ipv64net.helper.views.QRCodeDialogView
 import de.rpicloud.ipv64net.helper.views.ShowPermissionDialog
 import de.rpicloud.ipv64net.main.activity.MainActivity
 import de.rpicloud.ipv64net.models.User
+import androidx.compose.ui.res.stringResource
+import de.rpicloud.ipv64net.helper.AppStrings
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalPermissionsApi::class)
 @Composable
@@ -71,7 +73,7 @@ fun LoginView(navController: NavHostController, isFromUser: Boolean = false) {
                 // minSdk 31: bereits die erste Ablehnung liefert Rationale = true, daher kein Merker nötig.
                 val activity = context.findActivity()
                 if (activity != null && !ActivityCompat.shouldShowRequestPermissionRationale(activity, Manifest.permission.CAMERA)) {
-                    Toast.makeText(context, "Camera permission is denied. Enable it in the app settings.", Toast.LENGTH_LONG).show()
+                    Toast.makeText(context, AppStrings.get(R.string.app_login_cam_denied), Toast.LENGTH_LONG).show()
                     context.startActivity(
                         Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
                             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -94,14 +96,14 @@ fun LoginView(navController: NavHostController, isFromUser: Boolean = false) {
         topBar = {
             TopAppBar(
                 title = {
-                    Text("Login")
+                    Text(stringResource(R.string.app_tab_login))
                 },
                 navigationIcon = {
                     if (isFromUser) {
                         IconButton(onClick = { navController.popBackStack() }) {
                             Icon(
                                 painter = painterResource(id = R.drawable.arrow_back_24px),
-                                contentDescription = "Close"
+                                contentDescription = stringResource(R.string.app_close)
                             )
                         }
                     }
@@ -112,7 +114,7 @@ fun LoginView(navController: NavHostController, isFromUser: Boolean = false) {
                     }) {
                         Icon(
                             painter = painterResource(id = R.drawable.qr_code_24px),
-                            contentDescription = "Scannen"
+                            contentDescription = stringResource(R.string.app_login_scan)
                         )
                     }
                 },
@@ -133,56 +135,17 @@ fun LoginView(navController: NavHostController, isFromUser: Boolean = false) {
                 verticalArrangement = Arrangement.SpaceBetween
             ) {
                 Column {
-                    Text(buildAnnotatedString {
-                        withStyle(style = SpanStyle(fontWeight = FontWeight.Bold)) {
-                            append("1. ")
-                        }
-                        append("Go to ipv64.net and log in to your account.")
-                    }, modifier = Modifier.padding(top = 16.dp))
-                    Text(buildAnnotatedString {
-                        withStyle(style = SpanStyle(fontWeight = FontWeight.Bold)) {
-                            append("2. ")
-                        }
-                        append("Select the ")
-
-                        withStyle(style = SpanStyle(fontWeight = FontWeight.Bold)) {
-                            append("Account")
-                        }
-                        append(" button at the top.")
-                    }, modifier = Modifier.padding(top = 16.dp))
-                    Text(buildAnnotatedString {
-                        withStyle(style = SpanStyle(fontWeight = FontWeight.Bold)) {
-                            append("3. ")
-                        }
-                        append("A drop-down menu will open. Select ")
-                        withStyle(style = SpanStyle(fontWeight = FontWeight.Bold)) {
-                            append("API")
-                        }
-                        append(".")
-                    }, modifier = Modifier.padding(top = 16.dp))
-                    Text(buildAnnotatedString {
-                        withStyle(style = SpanStyle(fontWeight = FontWeight.Bold)) {
-                            append("4. ")
-                        }
-                        append("You will now see a list of API keys (if you have already created more than one). Select the one you want to use by tapping the QR code button.")
-                    }, modifier = Modifier.padding(top = 16.dp))
-                    Text(buildAnnotatedString {
-                        withStyle(style = SpanStyle(fontWeight = FontWeight.Bold)) {
-                            append("5. ")
-                        }
-                        append("Open the QR code scanner in this app and scan the QR code.")
-                    }, modifier = Modifier.padding(top = 16.dp))
-                    Text(buildAnnotatedString {
-                        withStyle(style = SpanStyle(fontWeight = FontWeight.Bold)) {
-                            append("6. ")
-                        }
-                        append("Done! You are now logged in.")
-                    }, modifier = Modifier.padding(top = 16.dp))
+                    LoginStep(1, stringResource(R.string.app_login_step1))
+                    LoginStep(2, stringResource(R.string.app_login_step2))
+                    LoginStep(3, stringResource(R.string.app_login_step3))
+                    LoginStep(4, stringResource(R.string.app_login_step4))
+                    LoginStep(5, stringResource(R.string.app_login_step5))
+                    LoginStep(6, stringResource(R.string.app_login_step6))
 
                     OutlinedTextField(
                         value = apiKey,
                         singleLine = true,
-                        label = { Text("API Key") },
+                        label = { Text(stringResource(R.string.app_acc_api_key)) },
                         textStyle = MaterialTheme.typography.bodyMedium,
                         modifier = Modifier
                             .fillMaxWidth()
@@ -198,7 +161,7 @@ fun LoginView(navController: NavHostController, isFromUser: Boolean = false) {
                             val isContains = users.any { it.ApiKey == apiKey }
 
                             if (isContains && isFromUser) {
-                                Toast.makeText(context, "This account has already been added.", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, AppStrings.get(R.string.app_login_duplicate), Toast.LENGTH_SHORT).show()
                                 return@Button
                             }
 
@@ -237,7 +200,7 @@ fun LoginView(navController: NavHostController, isFromUser: Boolean = false) {
                             .height(53.dp)
                             .fillMaxWidth()
                     ) {
-                        Text("Login")
+                        Text(stringResource(R.string.app_tab_login))
                     }
                 }
             }
@@ -264,4 +227,16 @@ fun LoginView(navController: NavHostController, isFromUser: Boolean = false) {
             }
         )
     }
+}
+// Nummerierter Schritt; Textteile zwischen ** werden fett dargestellt
+@Composable
+private fun LoginStep(number: Int, text: String) {
+    Text(buildAnnotatedString {
+        withStyle(style = SpanStyle(fontWeight = FontWeight.Bold)) {
+            append("$number. ")
+        }
+        text.split("**").forEachIndexed { i, part ->
+            if (i % 2 == 1) withStyle(style = SpanStyle(fontWeight = FontWeight.Bold)) { append(part) } else append(part)
+        }
+    }, modifier = Modifier.padding(top = 16.dp))
 }

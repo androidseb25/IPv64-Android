@@ -1,5 +1,6 @@
 package de.rpicloud.ipv64net.main.views.monitoring
 
+import androidx.compose.ui.res.stringResource
 import android.graphics.BitmapFactory
 import android.util.Patterns
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -139,15 +140,15 @@ fun OfflinePageEditView(navController: NavHostController, mainPadding: PaddingVa
 
     fun validate(): Map<String, String> {
         val e = mutableMapOf<String, String>()
-        if (name.isBlank()) e["name"] = "Enter a heading."
-        if (domain.isBlank()) e["domain"] = "Enter the domain the page appears under."
-        if (email.isNotBlank() && !Patterns.EMAIL_ADDRESS.matcher(email.trim()).matches()) e["email"] = "Enter a valid e-mail address."
+        if (name.isBlank()) e["name"] = ctx.getString(R.string.mon_oe_heading_req)
+        if (domain.isBlank()) e["domain"] = ctx.getString(R.string.mon_oe_domain_req)
+        if (email.isNotBlank() && !Patterns.EMAIL_ADDRESS.matcher(email.trim()).matches()) e["email"] = ctx.getString(R.string.mon_oe_email_inv)
         if (phone.isNotBlank() && !Regex("^\\+?\\d{3,20}$").matches(normalizePhone(phone.trim()))) {
-            e["phone"] = "Digits with an optional leading +."
+            e["phone"] = ctx.getString(R.string.mon_oe_phone)
         }
         val url = altUrl.trim()
         if (url.isNotEmpty() && !(url.startsWith("http://") || url.startsWith("https://"))) {
-            e["alternative_url"] = "Start with http:// or https://."
+            e["alternative_url"] = ctx.getString(R.string.mon_oe_url)
         }
         return e
     }
@@ -156,12 +157,12 @@ fun OfflinePageEditView(navController: NavHostController, mainPadding: PaddingVa
     fun handleError(e: IPv64Exception): Boolean {
         if (e !is IPv64ApiException) return false
         if (e.status == 413 || e.status == 415 || (e.isValidationError && e.field == "icon")) {
-            logoError = e.detail ?: "The server rejected the logo."
+            logoError = e.detail ?: ctx.getString(R.string.mon_oe_logo_rej)
             return true
         }
         val field = e.field
         if (e.isValidationError && field != null && field in FORM_FIELDS) {
-            errors = errors + (field to (e.detail ?: "Invalid value."))
+            errors = errors + (field to (e.detail ?: ctx.getString(R.string.mon_me_invalid)))
             return true
         }
         return false
@@ -173,7 +174,7 @@ fun OfflinePageEditView(navController: NavHostController, mainPadding: PaddingVa
         if (found.isNotEmpty()) return
         val phoneValue = normalizePhone(phone.trim())
         val logo = pendingLogo
-        req.launch(scope, spinner = "Saving...", onError = ::handleError) {
+        req.launch(scope, spinner = ctx.getString(R.string.mon_save_progress), onError = ::handleError) {
             val api = IPv64Client.get(ctx)
             var current = page
             val id = pageId
@@ -224,27 +225,27 @@ fun OfflinePageEditView(navController: NavHostController, mainPadding: PaddingVa
     }
 
     ScreenScaffold(
-        title = if (argId == null && pageId == null) "New offline page" else Tabs.getLabel(Tab.offline_page_edit),
+        title = if (argId == null && pageId == null) stringResource(R.string.mon_oe_new) else Tabs.getLabel(Tab.offline_page_edit),
         navController = navController,
         mainPadding = mainPadding,
         actions = {
             val preview = existing?.previewUrl
             if (!preview.isNullOrBlank()) {
                 IconButton(onClick = { openUrl(ctx, preview) }) {
-                    Icon(painter = painterResource(R.drawable.open_in_new_24px), contentDescription = "Preview")
+                    Icon(painter = painterResource(R.drawable.open_in_new_24px), contentDescription = stringResource(R.string.mon_oe_preview))
                 }
             }
             if (pageId != null) {
                 // Löschen ist gesperrt, solange eine Failover-Policy die Seite nutzt
                 IconButton(enabled = !inUse && !req.isBusy, onClick = { confirmDelete = true }) {
-                    Icon(painter = painterResource(R.drawable.delete_24px), contentDescription = "Delete")
+                    Icon(painter = painterResource(R.drawable.delete_24px), contentDescription = stringResource(R.string.mon_delete))
                 }
             }
         }
     ) {
         val unavailable = req.notAvailable
         when {
-            unavailable != null -> NotAvailableView("Offline pages", unavailable)
+            unavailable != null -> NotAvailableView(stringResource(R.string.mon_op_title), unavailable)
             !loaded -> Box(modifier = Modifier)
             else -> Column(
                 modifier = Modifier
@@ -254,59 +255,59 @@ fun OfflinePageEditView(navController: NavHostController, mainPadding: PaddingVa
             ) {
                 if (inUse) {
                     Text(
-                        "This page is used by a failover policy and cannot be deleted. Remove the rule first.",
+                        stringResource(R.string.mon_oe_in_use),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-                FormSection("Content") {
-                    FormTextField("Heading", name, { name = it; errors = errors - "name" }, supporting = errors["name"])
+                FormSection(stringResource(R.string.mon_oe_content)) {
+                    FormTextField(stringResource(R.string.mon_oe_heading), name, { name = it; errors = errors - "name" }, supporting = errors["name"])
                     FormTextField(
-                        "Domain", domain, { domain = it; errors = errors - "domain" },
-                        supporting = errors["domain"] ?: "The domain the page appears under, e.g. www.example.com.",
+                        stringResource(R.string.mon_oe_domain), domain, { domain = it; errors = errors - "domain" },
+                        supporting = errors["domain"] ?: stringResource(R.string.mon_oe_domain_sup),
                         keyboardType = KeyboardType.Uri
                     )
                     FormTextField(
-                        "Text", text, { text = it; errors = errors - "text" },
-                        supporting = errors["text"] ?: "Line breaks are kept, HTML is shown as plain text.",
+                        stringResource(R.string.mon_oe_text), text, { text = it; errors = errors - "text" },
+                        supporting = errors["text"] ?: stringResource(R.string.mon_oe_text_sup),
                         singleLine = false, minLines = 3
                     )
                 }
-                FormSection("Contact (optional)") {
-                    FormTextField("E-mail", email, { email = it; errors = errors - "email" },
+                FormSection(stringResource(R.string.mon_oe_contact)) {
+                    FormTextField(stringResource(R.string.mon_oe_email), email, { email = it; errors = errors - "email" },
                         supporting = errors["email"], keyboardType = KeyboardType.Email)
-                    FormTextField("Phone", phone, { phone = it; errors = errors - "phone" },
-                        supporting = errors["phone"] ?: "Digits with an optional leading +.", keyboardType = KeyboardType.Phone)
-                    FormTextField("Alternative address", altUrl, { altUrl = it; errors = errors - "alternative_url" },
-                        supporting = errors["alternative_url"] ?: "Shown as a link, e.g. https://status.example.com.",
+                    FormTextField(stringResource(R.string.mon_oe_phone_l), phone, { phone = it; errors = errors - "phone" },
+                        supporting = errors["phone"] ?: stringResource(R.string.mon_oe_phone), keyboardType = KeyboardType.Phone)
+                    FormTextField(stringResource(R.string.mon_oe_alt), altUrl, { altUrl = it; errors = errors - "alternative_url" },
+                        supporting = errors["alternative_url"] ?: stringResource(R.string.mon_oe_alt_sup),
                         keyboardType = KeyboardType.Uri)
                 }
-                FormSection("Logo") {
+                FormSection(stringResource(R.string.mon_oe_logo)) {
                     val staged = pendingLogo
                     if (staged != null) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             LogoThumbnail(staged)
                             Column(modifier = Modifier.weight(1f)) {
-                                Text("New logo", style = MaterialTheme.typography.bodyLarge)
+                                Text(stringResource(R.string.mon_oe_new_logo), style = MaterialTheme.typography.bodyLarge)
                                 Text(
-                                    "${staged.fileName} · ${staged.bytes.size.toLong().formatBytes()} · uploaded when you save",
+                                    stringResource(R.string.mon_oe_staged, staged.fileName, staged.bytes.size.toLong().formatBytes()),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
                             IconButton(onClick = { pendingLogo = null }) {
-                                Icon(painter = painterResource(R.drawable.close_24px), contentDescription = "Discard new logo")
+                                Icon(painter = painterResource(R.drawable.close_24px), contentDescription = stringResource(R.string.mon_oe_discard))
                             }
                         }
                     } else {
                         Text(
-                            if (existing?.iconUrl.isNullOrBlank()) "No logo set." else "A logo is set.",
+                            stringResource(if (existing?.iconUrl.isNullOrBlank()) R.string.mon_oe_no_logo else R.string.mon_oe_has_logo),
                             style = MaterialTheme.typography.bodyMedium
                         )
                     }
                     logoError?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
                     Text(
-                        "PNG, JPEG or WebP, at most 1 MB and 1024 x 1024 pixels.",
+                        stringResource(R.string.mon_oe_logo_hint),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -315,15 +316,15 @@ fun OfflinePageEditView(navController: NavHostController, mainPadding: PaddingVa
                             picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
                         }) {
                             Icon(painter = painterResource(R.drawable.image_24px), contentDescription = null)
-                            Text("Choose logo", modifier = Modifier.padding(start = 6.dp))
+                            Text(stringResource(R.string.mon_oe_choose), modifier = Modifier.padding(start = 6.dp))
                         }
                         if (pageId != null && !existing?.iconUrl.isNullOrBlank()) {
-                            OutlinedButton(onClick = { confirmRemoveLogo = true }, enabled = !req.isBusy) { Text("Remove logo") }
+                            OutlinedButton(onClick = { confirmRemoveLogo = true }, enabled = !req.isBusy) { Text(stringResource(R.string.mon_oe_remove)) }
                         }
                     }
                 }
                 Button(onClick = { save() }, enabled = !req.isBusy, modifier = Modifier.fillMaxWidth()) {
-                    Text(if (pageId == null) "Create" else "Save")
+                    Text(stringResource(if (pageId == null) R.string.mon_oe_create else R.string.mon_save))
                 }
             }
         }
@@ -331,15 +332,15 @@ fun OfflinePageEditView(navController: NavHostController, mainPadding: PaddingVa
 
     if (confirmDelete) {
         ConfirmDialog(
-            title = "Delete offline page?",
-            text = "\"${existing?.name.orEmpty()}\" will be deleted. This cannot be undone.",
-            confirmLabel = "Delete",
+            title = stringResource(R.string.mon_oe_del_title),
+            text = stringResource(R.string.mon_oe_del_text, existing?.name.orEmpty()),
+            confirmLabel = stringResource(R.string.mon_delete),
             destructive = true,
             onConfirm = {
                 confirmDelete = false
                 val pid = pageId
                 if (pid != null) {
-                    req.launch(scope, spinner = "Deleting...") {
+                    req.launch(scope, spinner = ctx.getString(R.string.mon_deleting)) {
                         ipv64Retrying { IPv64Client.get(ctx).offlinePages.delete(pid) }
                         OfflinePageCache.removeWhere { it.id == pid }
                         navController.popBackStack()
@@ -351,15 +352,15 @@ fun OfflinePageEditView(navController: NavHostController, mainPadding: PaddingVa
     }
     if (confirmRemoveLogo) {
         ConfirmDialog(
-            title = "Remove logo?",
-            text = "The logo is deleted from the offline page.",
-            confirmLabel = "Remove",
+            title = stringResource(R.string.mon_oe_rm_title),
+            text = stringResource(R.string.mon_oe_rm_text),
+            confirmLabel = stringResource(R.string.mon_remove),
             destructive = true,
             onConfirm = {
                 confirmRemoveLogo = false
                 val pid = pageId
                 if (pid != null) {
-                    req.launch(scope, spinner = "Removing...") {
+                    req.launch(scope, spinner = ctx.getString(R.string.mon_fd_removing)) {
                         ipv64Retrying { IPv64Client.get(ctx).offlinePages.deleteIcon(pid) }
                         page?.let {
                             val updated = it.copy(iconUrl = null)
@@ -383,6 +384,6 @@ private fun LogoThumbnail(logo: LogoImage) {
         BitmapFactory.decodeByteArray(logo.bytes, 0, logo.bytes.size, options)?.asImageBitmap()
     }
     if (bitmap != null) {
-        Image(bitmap = bitmap, contentDescription = "Selected logo", modifier = Modifier.size(56.dp))
+        Image(bitmap = bitmap, contentDescription = stringResource(R.string.mon_oe_selected), modifier = Modifier.size(56.dp))
     }
 }

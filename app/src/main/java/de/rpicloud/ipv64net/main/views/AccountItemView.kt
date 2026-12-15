@@ -18,6 +18,7 @@ import de.rpicloud.ipv64net.main.views.common.ListRow
 import de.rpicloud.ipv64net.main.views.common.StatusChip
 import de.rpicloud.ipv64net.models.User
 import de.rpicloud.ipv64net.ui.theme.AppTheme
+import androidx.compose.ui.res.stringResource
 
 /**
  * Zeile eines gespeicherten Accounts (in einer [ListGroup]): Antippen wechselt den Account, langes Drücken
@@ -34,18 +35,18 @@ fun AccountItemView(
 ) {
     ListRow(
         title = user.Username,
-        subtitle = user.Information.ifEmpty { "No Information" },
+        subtitle = user.Information.ifEmpty { stringResource(R.string.app_no_information) },
         subtitleMaxLines = 1,
         icon = R.drawable.account_circle_24px,
         trailing = {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                if (isActive) StatusChip("Active", colorResource(R.color.ipv64_green))
+                if (isActive) StatusChip(stringResource(R.string.app_active), colorResource(R.color.ipv64_green))
                 // Eintrag nur aus der App entfernen (öffnet einen Bestätigungsdialog)
                 if (onRemove != null) {
                     IconButton(onClick = { onRemove(user) }) {
                         Icon(
                             painter = painterResource(id = R.drawable.delete_24px),
-                            contentDescription = "Remove ${user.Username} from this app",
+                            contentDescription = stringResource(R.string.app_account_remove_desc, user.Username),
                             tint = MaterialTheme.colorScheme.error
                         )
                     }

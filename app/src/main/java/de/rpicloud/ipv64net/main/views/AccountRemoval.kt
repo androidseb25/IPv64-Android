@@ -8,31 +8,30 @@ import de.rpicloud.ipv64net.helper.findActivity
 import de.rpicloud.ipv64net.main.startup.activity.LoginActivity
 import de.rpicloud.ipv64net.models.User
 import de.rpicloud.ipv64net.models.UserRemovalResult
+import de.rpicloud.ipv64net.R
+import de.rpicloud.ipv64net.helper.AppStrings
 
 // SavedStateHandle-Schlüssel: Meldung, die die Account-Liste nach dem Entfernen als Snackbar zeigt
 internal const val ACCOUNT_REMOVED_MESSAGE = "ACCOUNT_REMOVED_MESSAGE"
 
 // Text für den Bestätigungsdialog; nennt die Folgen, falls der aktive Account entfernt wird
 internal fun accountRemovalConfirmText(user: User, isActive: Boolean, remaining: List<User>): String {
-    val base = "\"${user.Username}\" will only be removed from this device. " +
-            "The account and its API key stay valid on ipv64.net, and you can add it again at any time. " +
-            "Push notifications for this account keep arriving on this device until you delete its device " +
-            "channel under Channels (do this before removing)."
+    val base = AppStrings.get(R.string.app_account_remove_base, user.Username)
     if (!isActive) return base
     val next = remaining.firstOrNull { it.id != user.id }
     return if (next != null) {
-        "$base\n\nThis is the active account. The app will switch to \"${next.Username}\"."
+        "$base\n\n" + AppStrings.get(R.string.app_account_remove_switch, next.Username)
     } else {
-        "$base\n\nThis is the last account. You will be logged out."
+        "$base\n\n" + AppStrings.get(R.string.app_account_remove_last)
     }
 }
 
 // Meldung nach dem Entfernen (null, wenn nichts anzuzeigen ist)
 internal fun accountRemovalMessage(user: User, result: UserRemovalResult): String? = when (result) {
     UserRemovalResult.NotFound -> null
-    UserRemovalResult.Removed -> "\"${user.Username}\" removed from this app."
-    is UserRemovalResult.SwitchedTo -> "\"${user.Username}\" removed. Switched to account \"${result.user.Username}\"."
-    UserRemovalResult.LoggedOut -> "\"${user.Username}\" removed. You have been logged out."
+    UserRemovalResult.Removed -> AppStrings.get(R.string.app_account_removed, user.Username)
+    is UserRemovalResult.SwitchedTo -> AppStrings.get(R.string.app_account_removed_switched, user.Username, result.user.Username)
+    UserRemovalResult.LoggedOut -> AppStrings.get(R.string.app_account_removed_logout, user.Username)
 }
 
 /**

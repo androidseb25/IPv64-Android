@@ -53,9 +53,6 @@ data class User(
 
                 val user = list.firstOrNull { it.ApiKey ==  PreferencesManager.loadString(appContext, "APIKEY") }
 
-                if (user != null && user.Information.isEmpty()) {
-                    user.Information = "No Information"
-                }
                 return user
             }
 

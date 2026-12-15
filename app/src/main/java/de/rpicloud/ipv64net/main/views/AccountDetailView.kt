@@ -49,6 +49,7 @@ import de.rpicloud.ipv64net.models.Tab
 import de.rpicloud.ipv64net.models.Tabs
 import de.rpicloud.ipv64net.models.User
 import kotlinx.coroutines.launch
+import androidx.compose.ui.res.stringResource
 
 @SuppressLint("UnrememberedGetBackStackEntry")
 @OptIn(ExperimentalMaterial3Api::class)
@@ -98,11 +99,11 @@ fun AccountDetailView(navController: NavHostController, mainPadding: PaddingValu
                     IconButton(onClick = { navController.popBackStack() }) {
                         Icon(
                             painter = painterResource(id = R.drawable.arrow_back_24px),
-                            contentDescription = "Close"
+                            contentDescription = stringResource(R.string.app_close)
                         )
                     }
                 }, title = {
-                    Text("Users")
+                    Text(stringResource(R.string.app_users))
                 }, modifier = Modifier.statusBarsPadding()
             )
         },
@@ -118,7 +119,7 @@ fun AccountDetailView(navController: NavHostController, mainPadding: PaddingValu
                 }) {
                     Icon(
                         painter = painterResource(id = R.drawable.person_add_24px),
-                        contentDescription = "icon"
+                        contentDescription = stringResource(R.string.app_account_add)
                     )
                 }
             }
@@ -166,8 +167,7 @@ fun AccountDetailView(navController: NavHostController, mainPadding: PaddingValu
                 }
                 item(key = "hint") {
                     Text(
-                        "Tap to switch accounts. For editing the name and information field, make a long press. " +
-                                "The delete icon only removes an account from this app.",
+                        stringResource(R.string.app_account_list_hint),
                         modifier = Modifier.fillMaxWidth(),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -180,9 +180,9 @@ fun AccountDetailView(navController: NavHostController, mainPadding: PaddingValu
 
     userToRemove?.let { user ->
         ConfirmDialog(
-            title = "Remove account from this app?",
+            title = stringResource(R.string.app_account_remove_title),
             text = accountRemovalConfirmText(user, isActive = user.ApiKey == activeKey, remaining = users),
-            confirmLabel = "Remove",
+            confirmLabel = stringResource(R.string.app_account_remove),
             destructive = true,
             onConfirm = {
                 userToRemove = null

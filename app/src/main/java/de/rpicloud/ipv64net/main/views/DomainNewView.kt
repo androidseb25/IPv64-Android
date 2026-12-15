@@ -1,6 +1,7 @@
 package de.rpicloud.ipv64net.main.views
 
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.res.stringResource
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -35,14 +36,14 @@ fun DomainNewSheet(onDismiss: () -> Unit, onCreated: () -> Unit) {
         val sub = subDomain.trim().lowercase()
         if (sub.isEmpty() || sub.contains('.') || sub.any { it.isWhitespace() }) {
             req.message(
-                "Invalid subdomain",
-                "Enter a single label without dots or spaces, e.g. homelab01.",
+                ctx.getString(R.string.dom_invalid_subdomain),
+                ctx.getString(R.string.dom_invalid_subdomain_text),
                 R.drawable.warning_24px
             )
             return
         }
         val newDomain = "$sub.$domain"
-        req.launch(scope, spinner = "Saving Domain...", context = IPv64Context.Create) {
+        req.launch(scope, spinner = ctx.getString(R.string.dom_saving_domain), context = IPv64Context.Create) {
             ipv64Request { IPv64Client.get(ctx).domains.create(newDomain) }
             // Gemeinsame Domainliste (Pickers) beim nächsten Zugriff neu laden
             DomainListCache.invalidate()
@@ -53,15 +54,15 @@ fun DomainNewSheet(onDismiss: () -> Unit, onCreated: () -> Unit) {
     }
 
     ActionSheet(
-        title = "New domain",
+        title = stringResource(R.string.dom_new_domain),
         onDismiss = onDismiss,
-        confirmLabel = "Create",
+        confirmLabel = stringResource(R.string.dom_create),
         confirmEnabled = subDomain.isNotBlank() && !req.isBusy,
         onConfirm = { onSave() },
         dismissible = !req.isBusy
     ) {
-        FormTextField("Subdomain", subDomain, { subDomain = it }, placeholder = "homelab01")
-        FormDropdown("Domain", domain, domains, { it }, { domain = it })
+        FormTextField(stringResource(R.string.dom_subdomain), subDomain, { subDomain = it }, placeholder = "homelab01")
+        FormDropdown(stringResource(R.string.dom_domain), domain, domains, { it }, { domain = it })
     }
     RequestStateHost(req)
 }

@@ -1,5 +1,7 @@
 package de.rpicloud.ipv64net.main.views.security
 
+import de.rpicloud.ipv64net.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -49,7 +51,7 @@ fun ThreatStatsView(navController: NavHostController, mainPadding: PaddingValues
         val quiet = pull || (!force && ThreatStatsCache.peek(ctx) != null)
         req.launch(
             scope,
-            spinner = if (quiet) null else "Loading...",
+            spinner = if (quiet) null else ctx.getString(R.string.mon_loading),
             retry = { load(true) },
             onFinally = { refreshing = false }
         ) {
@@ -67,7 +69,7 @@ fun ThreatStatsView(navController: NavHostController, mainPadding: PaddingValues
         ) {
             val s = stats
             if (s == null) {
-                item(key = "empty") { EmptyState(if (req.isBusy) "Loading..." else "No statistics available.") }
+                item(key = "empty") { EmptyState(stringResource(if (req.isBusy) R.string.mon_loading else R.string.mon_ts_none)) }
             } else {
                 statsContent(s)
             }
@@ -76,11 +78,12 @@ fun ThreatStatsView(navController: NavHostController, mainPadding: PaddingValues
     RequestStateHost(req)
 }
 
+@Composable
 private fun List<ThreatStatsEntry>.toRows(): List<RankRow> = mapNotNull { e ->
     val label = e.value?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
     val detail = listOfNotNull(
-        e.events?.let { "${it.formatCount()} attempts" },
-        e.accounts?.let { "$it acc." }
+        e.events?.let { stringResource(R.string.mon_ts_attempts, it.formatCount()) },
+        e.accounts?.let { stringResource(R.string.mon_ts_acc, it) }
     ).joinToString(" · ")
     RankRow(label, e.events ?: 0L, detail.ifEmpty { null })
 }
@@ -89,18 +92,18 @@ private fun List<ThreatStatsEntry>.toRows(): List<RankRow> = mapNotNull { e ->
 internal fun androidx.compose.foundation.lazy.LazyListScope.statsContent(s: ThreatStats, withOverview: Boolean = true) {
     if (withOverview) item(key = "overview") {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            SectionHeader("Honeypot64 network", Modifier.padding(start = 4.dp))
+            SectionHeader(stringResource(R.string.mon_ts_network), Modifier.padding(start = 4.dp))
             StatTiles(
                 listOf(
-                    "Sensors online" to "${(s.sensors?.online ?: 0L).formatCount()} / ${(s.sensors?.active7d ?: 0L).formatCount()}",
-                    "Attacks (24 h)" to (s.attacks24h?.events ?: 0L).formatCount(),
-                    "Attacker IPs (24 h)" to (s.attacks24h?.sources ?: 0L).formatCount(),
-                    "Active accounts (7 d)" to (s.threshold?.activeAccounts7d ?: 0L).formatCount()
+                    stringResource(R.string.mon_ts_sensors_online) to "${(s.sensors?.online ?: 0L).formatCount()} / ${(s.sensors?.active7d ?: 0L).formatCount()}",
+                    stringResource(R.string.mon_ts_attacks24) to (s.attacks24h?.events ?: 0L).formatCount(),
+                    stringResource(R.string.mon_ts_ips24) to (s.attacks24h?.sources ?: 0L).formatCount(),
+                    stringResource(R.string.mon_ts_active) to (s.threshold?.activeAccounts7d ?: 0L).formatCount()
                 )
             )
             s.generatedAt?.let {
                 Text(
-                    "Updated ${it.formatRelative()}",
+                    stringResource(R.string.mon_ts_updated, it.formatRelative()),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(start = 4.dp)
@@ -111,7 +114,7 @@ internal fun androidx.compose.foundation.lazy.LazyListScope.statsContent(s: Thre
 
     if (s.timeline.isNotEmpty()) {
         item(key = "timeline") {
-            FormSection(title = "Attacks per day (30 days)") {
+            FormSection(title = stringResource(R.string.mon_ts_per_day)) {
                 SimpleBarChart(
                     values = s.timeline.map { it.events ?: 0L },
                     firstLabel = shortDay(s.timeline.first().day),
@@ -125,13 +128,13 @@ internal fun androidx.compose.foundation.lazy.LazyListScope.statsContent(s: Thre
 
     item(key = "ports") {
         RankingCard(
-            "Most attacked ports (7 days)",
+            stringResource(R.string.mon_ts_ports),
             s.topPorts.map { RankRow("${it.service ?: "–"} · ${it.port ?: "–"}", it.events ?: 0L) }
         )
     }
     item(key = "kinds") {
         RankingCard(
-            "Most frequent attack kinds (7 days)",
+            stringResource(R.string.mon_ts_kinds),
             s.topKinds.map { RankRow(it.kind ?: "–", it.events ?: 0L) }
         )
     }
@@ -140,37 +143,38 @@ internal fun androidx.compose.foundation.lazy.LazyListScope.statsContent(s: Thre
     if (top != null) {
         item(key = "countries") {
             RankingCard(
-                "Origin of blocklist IPs",
+                stringResource(R.string.mon_ts_origin),
                 top.countries.map {
-                    RankRow(it.country?.countryFlag() ?: "–", it.ips ?: 0L, "${(it.ips ?: 0L).formatCount()} IPs")
+                    RankRow(it.country?.countryFlag() ?: "–", it.ips ?: 0L, stringResource(R.string.mon_ts_ips, (it.ips ?: 0L).formatCount()))
                 }
             )
         }
         item(key = "rank_header") {
-            SectionHeader("Top 10 (${s.windowDays ?: 30} days)")
+            SectionHeader(stringResource(R.string.mon_ts_top10, s.windowDays ?: 30))
         }
-        item(key = "usernames") { RankingCard("User names", top.usernames.toRows(), monospace = true) }
-        item(key = "passwords") { RankingCard("Passwords", top.passwords.toRows(), monospace = true) }
-        item(key = "paths") { RankingCard("Requested paths", top.paths.toRows(), monospace = true) }
-        item(key = "user_agents") { RankingCard("User agents", top.userAgents.toRows()) }
-        item(key = "fingerprints") { RankingCard("Fingerprints (JA4/HASSH)", top.fingerprints.toRows(), monospace = true) }
+        item(key = "usernames") { RankingCard(stringResource(R.string.mon_ts_users), top.usernames.toRows(), monospace = true) }
+        item(key = "passwords") { RankingCard(stringResource(R.string.mon_ts_pwds), top.passwords.toRows(), monospace = true) }
+        item(key = "paths") { RankingCard(stringResource(R.string.mon_ts_paths), top.paths.toRows(), monospace = true) }
+        item(key = "user_agents") { RankingCard(stringResource(R.string.mon_ts_agents), top.userAgents.toRows()) }
+        item(key = "fingerprints") { RankingCard(stringResource(R.string.mon_ts_fp), top.fingerprints.toRows(), monospace = true) }
     }
 
     if (s.lists.isNotEmpty()) {
         item(key = "lists") {
-            ListGroup("List sizes") {
+            ListGroup(stringResource(R.string.mon_ts_sizes)) {
                 InfoRows(s.lists.entries.sortedBy { it.key }.map { (name, size) -> InfoItem(prettyKey(name), size.formatCount()) })
             }
         }
     }
 
-    val notes = listOfNotNull(
-        s.threshold?.accounts?.let { "Rankings and lists need at least $it reporting accounts." },
-        s.info?.takeIf { it.isNotBlank() },
-        s.license?.takeIf { it.isNotBlank() }?.let { "License: $it" }
-    )
-    if (notes.isNotEmpty()) {
+    val hasNotes = s.threshold?.accounts != null || !s.info.isNullOrBlank() || !s.license.isNullOrBlank()
+    if (hasNotes) {
         item(key = "notes") {
+            val notes = listOfNotNull(
+                s.threshold?.accounts?.let { stringResource(R.string.mon_ts_need, it) },
+                s.info?.takeIf { it.isNotBlank() },
+                s.license?.takeIf { it.isNotBlank() }?.let { stringResource(R.string.mon_ts_license, it) }
+            )
             Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(horizontal = 4.dp)) {
                 notes.forEach {
                     Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

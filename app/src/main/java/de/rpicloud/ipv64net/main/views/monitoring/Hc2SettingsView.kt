@@ -1,5 +1,7 @@
 package de.rpicloud.ipv64net.main.views.monitoring
 
+import de.rpicloud.ipv64net.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
@@ -37,7 +39,9 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 
-private val DAY_LABELS = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
+// Kurze Wochentagsnamen in der Gerätesprache (1 = Montag)
+private fun dayLabel(day: Int): String =
+    java.time.DayOfWeek.of(day).getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.getDefault())
 
 // Formularzustand der Benachrichtigungs-Einstellungen; Zahlenfelder als Text (leer = nicht gesetzt)
 private data class SettingsForm(
@@ -123,7 +127,7 @@ fun Hc2SettingsView(navController: NavHostController, mainPadding: PaddingValues
         if (pull) refreshing = true
         req.launch(
             scope,
-            spinner = if (pull) null else "Loading...",
+            spinner = if (pull) null else ctx.getString(R.string.mon_loading),
             retry = { load() },
             onFinally = { refreshing = false }
         ) {
@@ -167,7 +171,7 @@ fun Hc2SettingsView(navController: NavHostController, mainPadding: PaddingValues
             baseline = f
             return
         }
-        req.launch(scope, spinner = "Saving...") {
+        req.launch(scope, spinner = ctx.getString(R.string.mon_save_progress)) {
             val result = monitoringCall(ctx) { it.hc2.updateSettings(update) }.toSettings()
             // Antwort ohne bekannte Schlüssel: eigene Eingaben als neuen Stand übernehmen
             if (result.present.isEmpty()) {
@@ -178,46 +182,45 @@ fun Hc2SettingsView(navController: NavHostController, mainPadding: PaddingValues
                 present = present + result.present
                 form = result.form
             }
-            req.message("Saved", "Notification settings were updated.")
+            req.message(ctx.getString(R.string.mon_hs_saved), ctx.getString(R.string.mon_hs_saved_t))
         }
     }
 
     ScreenScaffold(
         Tabs.getLabel(Tab.hc2_settings), navController, mainPadding,
         actions = {
-            TextButton(onClick = { save() }, enabled = changed && valid && !req.isBusy) { Text("Save") }
+            TextButton(onClick = { save() }, enabled = changed && valid && !req.isBusy) { Text(stringResource(R.string.mon_save)) }
         }
     ) {
         RefreshableList(refreshing, { load(pull = true) }, verticalArrangement = Arrangement.spacedBy(16.dp)) {
             if (base == null) return@RefreshableList
             item(key = "quiet") {
-                FormSection("Quiet hours") {
+                FormSection(stringResource(R.string.mon_hs_quiet)) {
                     FormSwitchRow(
-                        "Enable quiet hours", form.quietEnabled, { form = form.copy(quietEnabled = it) },
-                        supporting = "Notifications are held back during these hours."
+                        stringResource(R.string.mon_hs_quiet_en), form.quietEnabled, { form = form.copy(quietEnabled = it) },
+                        supporting = stringResource(R.string.mon_hs_quiet_d)
                     )
                     if (form.quietEnabled) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            TimeOfDayField("From", form.from, { form = form.copy(from = it) }, Modifier.weight(1f))
-                            TimeOfDayField("To", form.to, { form = form.copy(to = it) }, Modifier.weight(1f))
+                            TimeOfDayField(stringResource(R.string.mon_hs_from), form.from, { form = form.copy(from = it) }, Modifier.weight(1f))
+                            TimeOfDayField(stringResource(R.string.mon_hs_to), form.to, { form = form.copy(to = it) }, Modifier.weight(1f))
                         }
                         Row(
                             modifier = Modifier.horizontalScroll(rememberScrollState()),
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            DAY_LABELS.forEachIndexed { index, label ->
-                                val day = index + 1
+                            (1..7).forEach { day ->
                                 FilterChip(
                                     selected = day in form.days,
                                     onClick = {
                                         form = form.copy(days = if (day in form.days) form.days - day else form.days + day)
                                     },
-                                    label = { Text(label) }
+                                    label = { Text(dayLabel(day)) }
                                 )
                             }
                         }
                         Text(
-                            if (!daysOk) "Select at least one day." else "Times use the server's time zone.",
+                            stringResource(if (!daysOk) R.string.mon_hs_day else R.string.mon_hs_tz),
                             style = MaterialTheme.typography.bodySmall,
                             color = if (!daysOk) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -225,18 +228,18 @@ fun Hc2SettingsView(navController: NavHostController, mainPadding: PaddingValues
                 }
             }
             item(key = "batch") {
-                FormSection("Rate limit and batching") {
+                FormSection(stringResource(R.string.mon_hs_rate)) {
                     FormNumberField(
-                        "Notifications per hour", form.rate, { form = form.copy(rate = it) },
-                        supporting = if (rateOk) "0 = unlimited" else "Enter a whole number."
+                        stringResource(R.string.mon_hs_per_hour), form.rate, { form = form.copy(rate = it) },
+                        supporting = stringResource(if (rateOk) R.string.mon_hs_unlimited else R.string.mon_hs_whole)
                     )
                     FormNumberField(
-                        "Batch threshold", form.threshold, { form = form.copy(threshold = it) },
-                        supporting = if (thresholdOk) "From this many notifications they are combined into one." else "Enter a whole number (cannot be empty)."
+                        stringResource(R.string.mon_hs_threshold), form.threshold, { form = form.copy(threshold = it) },
+                        supporting = stringResource(if (thresholdOk) R.string.mon_hs_threshold_d else R.string.mon_hs_whole_nn)
                     )
                     FormNumberField(
-                        "Batch window (seconds)", form.window, { form = form.copy(window = it) },
-                        supporting = if (windowOk) "Time span in which notifications are counted." else "Enter a whole number (cannot be empty)."
+                        stringResource(R.string.mon_hs_window), form.window, { form = form.copy(window = it) },
+                        supporting = stringResource(if (windowOk) R.string.mon_hs_window_d else R.string.mon_hs_whole_nn)
                     )
                 }
             }

@@ -1,5 +1,6 @@
 package de.rpicloud.ipv64net.main.views.monitoring
 
+import androidx.compose.ui.res.stringResource
 import de.rpicloud.ipv64net.main.views.common.GroupGap
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.Arrangement
@@ -43,7 +44,7 @@ fun StatusPagesView(navController: NavHostController, mainPadding: PaddingValues
         if (pull) refreshing = true
         req.launch(
             scope,
-            spinner = if (pull || pages != null) null else "Loading...",
+            spinner = if (pull || pages != null) null else ctx.getString(R.string.mon_loading),
             retry = { load(true) },
             planGate = true,
             onFinally = { refreshing = false }
@@ -59,23 +60,24 @@ fun StatusPagesView(navController: NavHostController, mainPadding: PaddingValues
         navController.navigateWithArgs(Tab.status_page_edit, NavKeys.SELECTED_STATUS_PAGE_ID to page?.id?.toString())
     }
 
+    val emptyText = stringResource(R.string.mon_sp_empty)
     ScreenScaffold(
         Tabs.getLabel(Tab.status_pages), navController, mainPadding,
         fab = {
             if (req.notAvailable == null) {
                 FloatingActionButton(onClick = { open(null) }) {
-                    Icon(painterResource(R.drawable.add_24px), contentDescription = "New status page")
+                    Icon(painterResource(R.drawable.add_24px), contentDescription = stringResource(R.string.mon_sp_new))
                 }
             }
         }
     ) {
         val na = req.notAvailable
         if (na != null) {
-            NotAvailableView("Status pages", na)
+            NotAvailableView(stringResource(R.string.mon_sp_title), na)
         } else {
             val list = pages.orEmpty().sortedBy { it.name.orEmpty().lowercase() }
             RefreshableList(refreshing, { load(force = true, pull = true) }, verticalArrangement = Arrangement.spacedBy(0.dp)) {
-                groupedItemsOrEmpty(list, pages != null, "No status pages yet.", key = "status_pages") { page ->
+                groupedItemsOrEmpty(list, pages != null, emptyText, key = "status_pages") { page ->
                     StatusPageItemView(
                         page,
                         onClick = { open(page) },

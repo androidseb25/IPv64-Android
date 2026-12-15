@@ -1,5 +1,6 @@
 package de.rpicloud.ipv64net.main.views.network
 
+import de.rpicloud.ipv64net.R
 import android.content.Context
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -33,7 +34,10 @@ import javax.net.ssl.SSLPeerUnverifiedException
 object LocalNodeStore {
     private const val FILE = "NODE64_LOCAL"
 
-    private fun prefs(ctx: Context) = ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+    private fun prefs(ctx: Context): android.content.SharedPreferences {
+        appContext = ctx.applicationContext
+        return ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+    }
 
     /** (url, key) oder null, wenn für die Node nichts gespeichert ist. */
     fun get(ctx: Context, nodeId: String, owner: String = User.current?.id?.toString().orEmpty()): Pair<String, String>? {
@@ -247,41 +251,50 @@ private val localBaseClient by lazy {
 private val localHttpClient by lazy { localBaseClient.newBuilder().dns(localOnlyDns).proxy(Proxy.NO_PROXY).build() }
 
 /** Client für die lokale API einer Node; [url] muss von [normalizeLocalNodeUrl] stammen. */
-fun localNodeClient(url: String, key: String): Node64 = Node64(
-    baseUrl = url,
-    apiKey = key,
-    actor = "IPv64 Android",
-    okHttpClient = if (url.startsWith("http://")) localHttpClient else localBaseClient
-)
+fun localNodeClient(url: String, key: String?, callTimeoutMs: Long? = null): Node64 {
+    val base = if (url.startsWith("http://")) localHttpClient else localBaseClient
+    return Node64(
+        baseUrl = url,
+        apiKey = key,
+        actor = "IPv64 Android",
+        // null = Standard (5 s Connect, 15 s Read); newBuilder teilt Pool und Dispatcher mit dem Basis-Client
+        okHttpClient = if (callTimeoutMs == null) base else base.newBuilder().callTimeout(callTimeoutMs, TimeUnit.MILLISECONDS).build()
+    )
+}
+
+// Application-Kontext für Fehlertexte; wird bei jedem Zugriff auf den LocalNodeStore gesetzt (vor jedem Node-Aufruf)
+@Volatile
+private var appContext: Context? = null
 
 /** Fehler der lokalen Node → (Titel, Text). Nicht toError() verwenden: das kennt nur Cloud-Fehler. */
-fun localNodeError(e: Throwable): Pair<String, String> {
+fun localNodeError(e: Throwable): Pair<String, String> =
+    appContext?.let { localNodeError(it, e) } ?: ("Node" to (e.message ?: e.javaClass.simpleName))
+
+fun localNodeError(ctx: Context, e: Throwable): Pair<String, String> {
     // Anmeldeseite des PROXY64-Zugriffsschutzes: die Anfrage erreicht die Node-API gar nicht
     if (e is Node64ApiException && e.status == 401 && e.rawBody.contains("/.node64/login")) {
-        return "Address is sign-in protected" to
-            "PROXY64 asks for a sign-in on this address, so the API key never reaches the node. " +
-            "Use the node's local IP, or give the path /api its own open access list in the PROXY64 host (the node's API key still protects it)."
+        return ctx.getString(R.string.net_node_err_signin_title) to ctx.getString(R.string.net_node_err_signin)
     }
     if (e is Node64ApiException) return when (e.status) {
-        401, 403 -> "API key rejected" to listOfNotNull(
-            "The node rejected the API key (HTTP ${e.status}).",
-            e.error?.let { "Node: $it" },
-            "Create a key in the node's web interface on the API tab."
+        401, 403 -> ctx.getString(R.string.net_node_err_key_title) to listOfNotNull(
+            ctx.getString(R.string.net_node_err_key_rejected, e.status),
+            e.error?.let { ctx.getString(R.string.net_node_err_node, it) },
+            ctx.getString(R.string.net_node_err_create_key)
         ).joinToString("\n")
-        404 -> "Not a Node64 API" to "Not a Node64 API — does the URL end in /api?"
-        else -> "Node error" to (e.error ?: "The node answered with HTTP ${e.status}.")
+        404 -> ctx.getString(R.string.net_node_err_notapi_title) to ctx.getString(R.string.net_node_err_notapi)
+        else -> ctx.getString(R.string.net_node_err_title) to (e.error ?: ctx.getString(R.string.net_node_err_http, e.status))
     }
     if (e is IPv64SerializationException) {
-        return "Unexpected response" to "The address answered, but not like a Node64 API. Check the URL (it usually ends in /api)."
+        return ctx.getString(R.string.net_node_err_unexpected_title) to ctx.getString(R.string.net_node_err_unexpected)
     }
     val causes = generateSequence(e) { it.cause }.take(10).toList()
     return when {
         causes.any { it is UnknownServiceException } ->
-            "Unencrypted connection blocked" to "HTTP is only allowed for IP addresses and local names (e.g. nas.local). Use https:// for a domain."
+            ctx.getString(R.string.net_node_err_plain_title) to ctx.getString(R.string.net_node_err_plain)
         causes.any { it is UnknownHostException && it.message?.contains("no local address") == true } ->
-            "Not a local address" to "Over http:// a name must resolve to an address in your local network. Use the node's IP address or its https:// address."
+            ctx.getString(R.string.net_node_err_nonlocal_title) to ctx.getString(R.string.net_node_err_nonlocal)
         causes.any { it is SSLHandshakeException || it is SSLPeerUnverifiedException } ->
-            "Certificate not trusted" to "The node's HTTPS certificate is not trusted by this device. Use the node's local http:// address or a valid certificate."
-        else -> "Node not reachable" to "Could not reach the node. Is your phone on the same network as the node?"
+            ctx.getString(R.string.net_node_err_cert_title) to ctx.getString(R.string.net_node_err_cert)
+        else -> ctx.getString(R.string.net_node_err_unreachable_title) to ctx.getString(R.string.net_node_err_unreachable)
     }
 }

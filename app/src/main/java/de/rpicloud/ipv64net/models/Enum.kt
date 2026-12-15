@@ -10,57 +10,57 @@ enum class RequestTyp(val type: RequestType) {
     TooManyRequests(RequestType(
         R.drawable.cloud_sync_24px,
         R.color.ipv64_orange,
-        "Information",
-        "Too many requests!",
-        "You have exceeded your limit of 5 API requests within the allowed 5 seconds.",
+        R.string.app_req_information,
+        R.string.app_req_toomanyrequests_title,
+        R.string.app_req_toomanyrequests_text,
         429
     )),
     UpdateCoolDown(RequestType(
         R.drawable.bolt_24px,
         R.color.ipv64_orange,
-        "Information",
-        "Too many updates!",
-        "The A record update can only be run every 5 seconds!",
+        R.string.app_req_information,
+        R.string.app_req_updatecooldown_title,
+        R.string.app_req_updatecooldown_text,
         429
     )),
     DomainNotAvailable(RequestType(
         R.drawable.cloud_off_24px,
         R.color.ipv64_red,
-        "Error",
-        "Domain not available!",
-        "Your selected domain is already taken!",
+        R.string.app_req_error,
+        R.string.app_req_domainnotavailable_title,
+        R.string.app_req_domainnotavailable_text,
         403
     )),
     UnAuthorized(RequestType(
         R.drawable.error_24px,
         R.color.ipv64_red,
-        "Failed",
-        "Authorization failed!",
-        "Your authorization on the server has failed, please log in again.",
+        R.string.app_req_failed,
+        R.string.app_req_unauthorized_title,
+        R.string.app_req_unauthorized_text,
         401
     )),
     DomainLimitReached(RequestType(
         R.drawable.cloud_off_24px,
         R.color.ipv64_red,
-        "Failed",
-        "Domain limit reached!",
-        "You have reached your domain limit!",
+        R.string.app_req_failed,
+        R.string.app_req_domainlimitreached_title,
+        R.string.app_req_domainlimitreached_text,
         403
     )),
     DomainRulesNotCreated(RequestType(
         R.drawable.cloud_off_24px,
         R.color.ipv64_red,
-        "Failed",
-        "Domain could not be created!",
-        "Your domain could not be created because it violates the domain rule.",
+        R.string.app_req_failed,
+        R.string.app_req_domainrulesnotcreated_title,
+        R.string.app_req_domainrulesnotcreated_text,
         403
     )),
     WebsiteRequestFailed(RequestType(
         R.drawable.bolt_24px,
         R.color.ipv64_red,
-        "Failed",
-        "Connection to server failed!",
-        "A connection to the server could not be established!",
+        R.string.app_req_failed,
+        R.string.app_req_websiterequestfailed_title,
+        R.string.app_req_websiterequestfailed_text,
         500
     ))
 }

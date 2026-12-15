@@ -1,6 +1,8 @@
 package de.rpicloud.ipv64net.main.views
 
 import androidx.compose.foundation.clickable
+import de.rpicloud.ipv64net.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -95,12 +97,12 @@ fun HealthcheckSummaryView(
     )
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            HealthcheckGridItemView(counts.up, Hc2StateUi.UP, "Up", Modifier.weight(1f).then(tile(Hc2StateUi.UP)))
-            HealthcheckGridItemView(counts.degraded, Hc2StateUi.DEGRADED, "Degraded", Modifier.weight(1f).then(tile(Hc2StateUi.DEGRADED)))
+            HealthcheckGridItemView(counts.up, Hc2StateUi.UP, stringResource(R.string.dom_hc_up), Modifier.weight(1f).then(tile(Hc2StateUi.UP)))
+            HealthcheckGridItemView(counts.degraded, Hc2StateUi.DEGRADED, stringResource(R.string.dom_hc_degraded), Modifier.weight(1f).then(tile(Hc2StateUi.DEGRADED)))
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            HealthcheckGridItemView(counts.down, Hc2StateUi.DOWN, "Down", Modifier.weight(1f).then(tile(Hc2StateUi.DOWN)))
-            HealthcheckGridItemView(counts.paused, Hc2StateUi.PAUSED, "Paused", Modifier.weight(1f).then(tile(Hc2StateUi.PAUSED)))
+            HealthcheckGridItemView(counts.down, Hc2StateUi.DOWN, stringResource(R.string.dom_hc_down), Modifier.weight(1f).then(tile(Hc2StateUi.DOWN)))
+            HealthcheckGridItemView(counts.paused, Hc2StateUi.PAUSED, stringResource(R.string.dom_hc_paused), Modifier.weight(1f).then(tile(Hc2StateUi.PAUSED)))
         }
     }
 }

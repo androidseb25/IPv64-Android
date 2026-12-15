@@ -24,6 +24,7 @@ import de.rpicloud.ipv64net.main.views.common.ListRow
 import de.rpicloud.ipv64net.main.views.common.StatusChip
 import de.rpicloud.ipv64net.ui.theme.AppTheme
 import de.sr.ipv64.model.Hc2Channel
+import androidx.compose.ui.res.stringResource
 
 /**
  * Zeile eines hc2-Kanals (für eine [ListGroup]): Typ-Icon, Name, Typname, letzte Nutzung/Fehler als Untertitel,
@@ -40,7 +41,7 @@ fun ChannelItemView(
     val typeText = channel.typeLabel?.takeIf { it.isNotBlank() } ?: channel.type
     val subtitle = listOfNotNull(
         typeText?.takeIf { it.isNotBlank() },
-        channel.lastUsed?.let { "Last used: ${it.formatRelative()}" } ?: "Never used",
+        channel.lastUsed?.let { stringResource(R.string.app_ch_last_used, it.formatRelative()) } ?: stringResource(R.string.app_ch_never_used),
     ).joinToString("\n")
     val lastError = channel.lastError?.trim()?.takeIf { it.isNotEmpty() }
     val hasChips = channel.default == true || channel.enabled == false || awaitingVerification || isThisDevice
@@ -53,11 +54,11 @@ fun ChannelItemView(
         trailing = if (!hasChips) null else {
             {
                 Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    if (isThisDevice) ChannelBadge("This device", colorResource(R.color.ipv64_teal))
-                    if (channel.default == true) ChannelBadge("Default", colorResource(R.color.ipv64_blue))
-                    if (channel.enabled == false) ChannelBadge("Disabled", colorResource(R.color.ipv64_gray))
+                    if (isThisDevice) ChannelBadge(stringResource(R.string.app_ch_this_device), colorResource(R.color.ipv64_teal))
+                    if (channel.default == true) ChannelBadge(stringResource(R.string.app_ch_default), colorResource(R.color.ipv64_blue))
+                    if (channel.enabled == false) ChannelBadge(stringResource(R.string.app_ch_disabled), colorResource(R.color.ipv64_gray))
                     if (awaitingVerification) {
-                        ChannelBadge("Not verified", colorResource(R.color.ipv64_orange), onClick = onVerifyClick)
+                        ChannelBadge(stringResource(R.string.app_ch_not_verified), colorResource(R.color.ipv64_orange), onClick = onVerifyClick)
                     }
                 }
             }
