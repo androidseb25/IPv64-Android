@@ -1,5 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="whatsnew_alarms_title">Alarmverlauf</string>
+    <string name="whatsnew_alarms_text">Die Glocke in Healthchecks zeigt die letzten Alarme deiner Checks, nach Tagen gruppiert.</string>
+    <string name="whatsnew_dns_title">DNS64</string>
+    <string name="whatsnew_dns_text">Ein alter Upstream-Fehler sieht nicht mehr wie ein aktuelles Problem aus. Tippe auf einen Server, um seine letzten Fehler zu sehen.</string>
+    <string name="whatsnew_nodes_title">Nodes</string>
+    <string name="whatsnew_nodes_text">Die App findet Nodes in deinem Netzwerk und hilft dir, sie direkt zu verbinden.</string>
     <string name="whatsnew_german_title">Deutsch</string>
     <string name="whatsnew_german_text">Die App gibt es jetzt auch auf Deutsch.</string>
     <string name="whatsnew_proxy_title">Proxy64-Diagramm</string>

@@ -33,6 +33,9 @@ private class WhatsNewEntry(@DrawableRes val icon: Int, @StringRes val title: In
 
 // Einträge der aktuellen Version (2.3.0)
 private val whatsNewEntries = listOf(
+    WhatsNewEntry(R.drawable.history_24px, R.string.whatsnew_alarms_title, R.string.whatsnew_alarms_text),
+    WhatsNewEntry(R.drawable.dns_24px, R.string.whatsnew_dns_title, R.string.whatsnew_dns_text),
+    WhatsNewEntry(R.drawable.lan_24px, R.string.whatsnew_nodes_title, R.string.whatsnew_nodes_text),
     WhatsNewEntry(R.drawable.public_24px, R.string.whatsnew_german_title, R.string.whatsnew_german_text),
     WhatsNewEntry(R.drawable.bar_chart_24px, R.string.whatsnew_proxy_title, R.string.whatsnew_proxy_text),
     WhatsNewEntry(R.drawable.cloud_24px, R.string.whatsnew_cdn_title, R.string.whatsnew_cdn_text),

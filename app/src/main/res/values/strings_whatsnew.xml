@@ -1,5 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="whatsnew_alarms_title">Alarm history</string>
+    <string name="whatsnew_alarms_text">The bell in Healthchecks shows the recent alarms of your checks, grouped by day.</string>
+    <string name="whatsnew_dns_title">DNS64</string>
+    <string name="whatsnew_dns_text">An old upstream error no longer looks like a current problem. Tap a server to see its recent errors.</string>
+    <string name="whatsnew_nodes_title">Nodes</string>
+    <string name="whatsnew_nodes_text">The app finds nodes in your network and helps you connect them directly.</string>
     <string name="whatsnew_german_title">German</string>
     <string name="whatsnew_german_text">The app is now also available in German.</string>
     <string name="whatsnew_proxy_title">Proxy64 chart</string>
