@@ -3,7 +3,7 @@
     <string name="net_access_list">Access list</string>
     <string name="net_active">Active</string>
     <string name="net_add">Add</string>
-    <string name="net_add_direct_sub">By IP or link and API key, without linking</string>
+    <string name="net_add_direct_sub">Find nodes in your network and connect them</string>
     <string name="net_add_link_sub">Link it to your account with the code from \"ipv64 link\"</string>
     <string name="net_add_node">Add node</string>
     <string name="net_added">Added</string>
@@ -566,7 +566,7 @@
     <string name="net_nodes">Nodes</string>
     <string name="net_nodes_add_cd">Add node</string>
     <string name="net_nodes_code_rejected">The code was not accepted.</string>
-    <string name="net_nodes_empty">No nodes yet. Tap + to link a node with the code your Node64 shows under \"ipv64 link\", or connect to one directly.</string>
+    <string name="net_nodes_empty">No nodes yet. Tap + to find a node in your network or link one with the code from \"ipv64 link\".</string>
     <string name="net_nodes_not_visible">Node not visible yet</string>
     <string name="net_nodes_not_visible_msg">The node has not fetched its token yet. Make sure it is online and has internet access, then pull down to refresh.</string>
     <string name="net_nodes_waiting">Waiting for the node</string>
@@ -724,4 +724,39 @@
     <string name="net_cdn_no_proxy_text">Modes 1 and 2 run on a Node64 with the Proxy64 module. Connect one under More → Nodes.</string>
     <string name="net_px_no_node_title">No node reachable</string>
     <string name="net_px_no_node_text">No node with Proxy64 is reachable. Check the connection under More → Nodes.</string>
+    <string name="net_dns_upstream_title">Upstream server</string>
+    <string name="net_dns_requests">Requests</string>
+    <string name="net_dns_errors">Errors</string>
+    <string name="net_dns_avg_ms">Avg. response time</string>
+    <string name="net_dns_wins">Fastest answers</string>
+    <string name="net_dns_recent_errors">Recent errors</string>
+    <string name="net_dns_no_errors">No errors in the query log.</string>
+    <string name="net_dns_errors_footer">History only goes as far as the query log retention (last %1$d errors fetched).</string>
+    <string name="net_dns_paused_until">Paused until %1$s</string>
+    <string name="net_dns_last_error_at">Last error %1$s: %2$s</string>
+    <string name="net_direct_hero">Get more out of your nodes</string>
+    <string name="net_direct_hero_sub">Connect your Node64 directly with this device.</string>
+    <string name="net_direct_b_live">Live status</string>
+    <string name="net_direct_b_live_sub">Updates every 5 seconds</string>
+    <string name="net_direct_b_logs">Logs</string>
+    <string name="net_direct_b_logs_sub">See what your node is doing</string>
+    <string name="net_direct_b_modules">Modules</string>
+    <string name="net_direct_b_modules_sub">Turn modules on and off</string>
+    <string name="net_direct_b_proxy">Proxy64 &amp; DNS64</string>
+    <string name="net_direct_b_proxy_sub">Manage them right in the app</string>
+    <string name="net_direct_find">Find nodes in your network</string>
+    <string name="net_direct_search">Search network</string>
+    <string name="net_direct_search_hint">Your device must be in the same Wi-Fi as the node.</string>
+    <string name="net_direct_searching">Searching your network…</string>
+    <string name="net_direct_none">No node found. Make sure it is running and in the same network.</string>
+    <string name="net_direct_all_connected">All nodes are connected directly.</string>
+    <string name="net_direct_again">Search again</string>
+    <string name="net_direct_steps">1. Open web interface\n2. Create a key on the API tab and copy it\n3. Tap Connect and paste it</string>
+    <string name="net_direct_open_web">Open web interface</string>
+    <string name="net_direct_manual">Enter address manually</string>
+    <string name="net_direct_found_intro">Found in your network. Just add an API key.</string>
+    <plurals name="net_direct_unconnected">
+        <item quantity="one">%d node without direct access</item>
+        <item quantity="other">%d nodes without direct access</item>
+    </plurals>
 </resources>

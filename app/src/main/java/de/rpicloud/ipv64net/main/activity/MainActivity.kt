@@ -72,6 +72,7 @@ import de.rpicloud.ipv64net.main.views.DomainRecordEditView
 import de.rpicloud.ipv64net.main.views.DomainSettingsView
 import de.rpicloud.ipv64net.main.views.account.AccountLinksView
 import de.rpicloud.ipv64net.main.views.account.ApiKeysView
+import de.rpicloud.ipv64net.main.views.monitoring.AlarmHistoryView
 import de.rpicloud.ipv64net.main.views.monitoring.FailoverDetailView
 import de.rpicloud.ipv64net.main.views.monitoring.FailoverEditView
 import de.rpicloud.ipv64net.main.views.monitoring.FailoverView
@@ -95,6 +96,7 @@ import de.rpicloud.ipv64net.main.views.NodeCheckDetailView
 import de.rpicloud.ipv64net.main.views.monitoring.Monitor64HostDetailView
 import de.rpicloud.ipv64net.main.views.monitoring.Monitor64HostEditView
 import de.rpicloud.ipv64net.main.views.network.NodeDnsLogView
+import de.rpicloud.ipv64net.main.views.network.NodeDnsUpstreamView
 import de.rpicloud.ipv64net.main.views.network.NodeDnsRecordsView
 import de.rpicloud.ipv64net.main.views.network.NodeDnsView
 import de.rpicloud.ipv64net.main.views.network.NodeModuleView
@@ -276,6 +278,9 @@ class MainActivity : AppCompatActivity() {
                             composable(Tabs.getRoute(Tab.node_dns_log)) {
                                 NodeDnsLogView(navController, mainPadding = mainPadding)
                             }
+                            composable(Tabs.getRoute(Tab.node_dns_upstream)) {
+                                NodeDnsUpstreamView(navController, mainPadding = mainPadding)
+                            }
                             composable(Tabs.getRoute(Tab.node_dns_records)) {
                                 NodeDnsRecordsView(navController, mainPadding = mainPadding)
                             }
@@ -308,6 +313,9 @@ class MainActivity : AppCompatActivity() {
                             }
                             composable(Tabs.Companion.getRoute(Tab.logs)) {
                                 LogView(navController, mainPadding = mainPadding)
+                            }
+                            composable(Tabs.getRoute(Tab.alarm_history)) {
+                                AlarmHistoryView(navController, mainPadding = mainPadding)
                             }
                             composable(Tabs.getRoute(Tab.notification_logs)) {
                                 SecNtfyLogView(navController, mainPadding = mainPadding)

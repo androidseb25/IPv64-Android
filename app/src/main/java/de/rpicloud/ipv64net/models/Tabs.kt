@@ -72,6 +72,7 @@ enum class Tab {
     node_details,
     node_dns,
     node_dns_log,
+    node_dns_upstream,
     node_dns_records,
     node_module,
 
@@ -91,6 +92,7 @@ enum class Tab {
     account_links,
     logs,
     notification_logs,
+    alarm_history,
     my_ip,
     about,
     whats_new
@@ -172,7 +174,7 @@ sealed class Tabs {
             Tab.domain_record_edit -> Tab.domains
 
             Tab.healthcheck, Tab.healthcheck_new, Tab.healthcheck_edit, Tab.healthcheck_details, Tab.node_check_edit, Tab.node_check_details,
-            Tab.monitor64_host_edit, Tab.monitor64_host_details,
+            Tab.monitor64_host_edit, Tab.monitor64_host_details, Tab.alarm_history,
             // Vorerst nicht über die Oberfläche erreichbar (Monitoring-Hub und seine Bereiche)
             Tab.monitoring, Tab.hc2_activity, Tab.maintenance, Tab.maintenance_edit, Tab.status_pages,
             Tab.status_page_edit, Tab.failover, Tab.failover_details, Tab.failover_edit, Tab.offline_pages,
@@ -181,7 +183,7 @@ sealed class Tabs {
             // Proxy64 ersetzt CDN64 in der Leiste: gleicher Platz
             Tab.cdn, Tab.cdn_details, Tab.cdn_settings, Tab.proxy64, Tab.proxy_host_edit -> Tab.cdn
 
-            Tab.dns64, Tab.dns64_details, Tab.node_dns, Tab.node_dns_log, Tab.node_dns_records -> Tab.dns64
+            Tab.dns64, Tab.dns64_details, Tab.node_dns, Tab.node_dns_log, Tab.node_dns_upstream, Tab.node_dns_records -> Tab.dns64
 
             // More: Account, Tools, Benachrichtigungen, Security und Nodes; network (Infrastructure-Hub) vorerst
             // nicht erreichbar
@@ -210,6 +212,7 @@ sealed class Tabs {
             Tab.monitor64_host_edit -> R.string.app_tab_monitor64_host_edit
             Tab.monitor64_host_details -> R.string.app_tab_monitor64_host_details
             Tab.node_dns_log -> R.string.app_tab_node_dns_log
+            Tab.node_dns_upstream -> R.string.net_dns_upstream_title
             Tab.node_dns_records -> R.string.app_tab_node_dns_records
             Tab.channels -> R.string.app_tab_channels
             Tab.channel_new -> R.string.app_tab_channel_new
@@ -251,6 +254,7 @@ sealed class Tabs {
             Tab.account_links -> R.string.app_tab_account_links
             Tab.logs -> R.string.app_tab_logs
             Tab.notification_logs -> R.string.app_tab_notification_logs
+            Tab.alarm_history -> R.string.app_tab_alarm_history
             Tab.my_ip -> R.string.app_tab_my_ip
             Tab.about -> R.string.app_tab_about
             Tab.whats_new -> R.string.app_tab_whats_new
@@ -299,6 +303,7 @@ sealed class Tabs {
             Tab.api_keys -> R.drawable.key_24px
             Tab.account_links -> R.drawable.link_24px
             Tab.logs, Tab.notification_logs -> R.drawable.data_info_alert_24px
+            Tab.alarm_history -> R.drawable.history_24px
             Tab.my_ip -> R.drawable.bring_your_own_ip_24px
             Tab.about -> R.drawable.info_24px
             Tab.whats_new -> R.drawable.bolt_24px

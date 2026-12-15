@@ -26,7 +26,9 @@ import androidx.navigation.NavHostController
 import de.rpicloud.ipv64net.R
 import de.rpicloud.ipv64net.helper.Hc2AccountCache
 import de.rpicloud.ipv64net.helper.IPv64Client
+import de.rpicloud.ipv64net.helper.NODE_DIRECT_SETUP_SHOWN
 import de.rpicloud.ipv64net.helper.NavKeys
+import de.rpicloud.ipv64net.helper.PreferencesManager
 import de.rpicloud.ipv64net.helper.ipv64Retrying
 import de.rpicloud.ipv64net.helper.navigateWithArgs
 import de.rpicloud.ipv64net.helper.pollUntil
@@ -34,6 +36,8 @@ import de.rpicloud.ipv64net.helper.toError
 import de.rpicloud.ipv64net.main.views.common.EmptyState
 import de.rpicloud.ipv64net.main.views.common.GroupDivider
 import de.rpicloud.ipv64net.main.views.common.ListGroup
+import de.rpicloud.ipv64net.main.views.common.ListRow
+import androidx.compose.ui.res.pluralStringResource
 import de.rpicloud.ipv64net.main.views.common.NotAvailableView
 import de.rpicloud.ipv64net.main.views.common.RefreshableList
 import de.rpicloud.ipv64net.main.views.common.RequestStateHost
@@ -65,9 +69,12 @@ fun NodesView(navController: NavHostController, mainPadding: PaddingValues) {
     var refreshing by remember { mutableStateOf(false) }
     var showLink by remember { mutableStateOf(false) }
     var showAdd by remember { mutableStateOf(false) }
-    var showDirect by remember { mutableStateOf(false) }
+    var showSetup by remember { mutableStateOf(false) }
     // Direkt verbundene Nodes (LocalNodeStore) dieses Accounts; bei jeder Rückkehr neu gelesen
-    var directIds by remember { mutableStateOf(emptyList<String>()) }
+    // Sofort lesen, nicht erst bei ON_RESUME: sonst sieht das einmalige Angebot unten eine leere Liste
+    var directIds by remember { mutableStateOf(LocalNodeStore.list(ctx, User.current?.id?.toString().orEmpty())) }
+    // Erst nach einem erfolgreichen Laden (nicht aus dem Cache) wird die Einrichtung angeboten, wie unter iOS
+    var loadedOk by remember { mutableStateOf(false) }
     val directVersions = ConnectedNodes.versions
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         directIds = LocalNodeStore.list(ctx, User.current?.id?.toString().orEmpty())
@@ -88,6 +95,7 @@ fun NodesView(navController: NavHostController, mainPadding: PaddingValues) {
             onFinally = { refreshing = false }
         ) {
             nodes = NodeListCache.get(ctx, force) { it.nodes.list() }
+            loadedOk = true
         }
     }
 
@@ -148,6 +156,19 @@ fun NodesView(navController: NavHostController, mainPadding: PaddingValues) {
 
     LaunchedEffect(Unit) { load() }
 
+    // Cloud-Nodes ohne lokal gespeicherten Zugang (erst nach dem Laden bekannt)
+    val unconnected = nodes.orEmpty().count { it.nodeId !in directIds }
+    // Einmalig anbieten: Cloud-Nodes ohne direkten Zugang oder noch gar keine Nodes (ohne Fehler/Plan-Sperre)
+    LaunchedEffect(nodes, loadedOk, directIds, req.notAvailable) {
+        val list = nodes ?: return@LaunchedEffect
+        if (!loadedOk || req.notAvailable != null) return@LaunchedEffect
+        if (PreferencesManager.loadBool(ctx, NODE_DIRECT_SETUP_SHOWN) || showAdd || showLink || showSetup || waiting) return@LaunchedEffect
+        if (list.any { it.nodeId !in directIds } || (list.isEmpty() && directIds.isEmpty())) {
+            PreferencesManager.saveBool(ctx, NODE_DIRECT_SETUP_SHOWN, true)
+            showSetup = true
+        }
+    }
+
     ScreenScaffold(
         title = Tabs.getLabel(Tab.nodes),
         navController = navController,
@@ -189,6 +210,18 @@ fun NodesView(navController: NavHostController, mainPadding: PaddingValues) {
                         }
                     }
                 }
+                if (unconnected > 0) {
+                    item(key = "connect_directly") {
+                        ListGroup {
+                            ListRow(
+                                title = stringResource(R.string.net_loc_connect_directly),
+                                subtitle = pluralStringResource(R.plurals.net_direct_unconnected, unconnected, unconnected),
+                                icon = R.drawable.key_24px,
+                                onClick = { showSetup = true }
+                            )
+                        }
+                    }
+                }
                 if (nodes != null && list.isEmpty() && direct.isEmpty()) {
                     item(key = "empty_state") {
                         EmptyState(stringResource(R.string.net_nodes_empty))
@@ -226,7 +259,7 @@ fun NodesView(navController: NavHostController, mainPadding: PaddingValues) {
             },
             onDirect = {
                 showAdd = false
-                showDirect = true
+                showSetup = true
             },
             onDismiss = { showAdd = false }
         )
@@ -241,8 +274,9 @@ fun NodesView(navController: NavHostController, mainPadding: PaddingValues) {
         )
     }
 
-    if (showDirect) NodeLocalSheet(null, onDismiss = { showDirect = false }, onSaved = { newId ->
-        showDirect = false
+    if (showSetup) NodeDirectSetupSheet(onDismiss = { showSetup = false }, onSaved = { newId ->
+        showSetup = false
+        ConnectedNodes.refresh(ctx)
         navController.navigateWithArgs(Tab.node_details, NavKeys.SELECTED_NODE_ID to newId)
     })
 

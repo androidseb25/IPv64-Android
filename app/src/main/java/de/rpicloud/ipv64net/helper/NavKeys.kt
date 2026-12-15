@@ -51,6 +51,9 @@ object NavKeys {
     /** String: Node-ID (Hc2Node.nodeId, 32 Zeichen), Liste → node_details. */
     const val SELECTED_NODE_ID = "SELECTED_NODE_ID"
 
+    /** String: URL (sonst Name) eines DNS64-Upstream-Servers, node_dns → node_dns_upstream (mit SELECTED_NODE_ID). */
+    const val SELECTED_UPSTREAM = "SELECTED_UPSTREAM"
+
     /** String: Token eines lokalen Checks der Node (Check.token), Healthchecks → node_check_edit (mit SELECTED_NODE_ID). Fehlt = neuer Check. */
     const val NODE_CHECK_TOKEN = "NODE_CHECK_TOKEN"
 

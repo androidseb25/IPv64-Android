@@ -251,12 +251,16 @@ private val localBaseClient by lazy {
 private val localHttpClient by lazy { localBaseClient.newBuilder().dns(localOnlyDns).proxy(Proxy.NO_PROXY).build() }
 
 /** Client für die lokale API einer Node; [url] muss von [normalizeLocalNodeUrl] stammen. */
-fun localNodeClient(url: String, key: String): Node64 = Node64(
-    baseUrl = url,
-    apiKey = key,
-    actor = "IPv64 Android",
-    okHttpClient = if (url.startsWith("http://")) localHttpClient else localBaseClient
-)
+fun localNodeClient(url: String, key: String?, callTimeoutMs: Long? = null): Node64 {
+    val base = if (url.startsWith("http://")) localHttpClient else localBaseClient
+    return Node64(
+        baseUrl = url,
+        apiKey = key,
+        actor = "IPv64 Android",
+        // null = Standard (5 s Connect, 15 s Read); newBuilder teilt Pool und Dispatcher mit dem Basis-Client
+        okHttpClient = if (callTimeoutMs == null) base else base.newBuilder().callTimeout(callTimeoutMs, TimeUnit.MILLISECONDS).build()
+    )
+}
 
 // Application-Kontext für Fehlertexte; wird bei jedem Zugriff auf den LocalNodeStore gesetzt (vor jedem Node-Aufruf)
 @Volatile

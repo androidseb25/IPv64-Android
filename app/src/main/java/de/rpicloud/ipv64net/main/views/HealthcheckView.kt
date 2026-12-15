@@ -322,6 +322,11 @@ fun HealthcheckView(navController: NavHostController, mainPadding: PaddingValues
                     }
                 },
                 title = { Text(Tabs.getLabel(Tab.healthcheck)) },
+                actions = {
+                    IconButton(onClick = { navController.navigate(Tabs.getRoute(Tab.alarm_history)) }) {
+                        Icon(painter = painterResource(id = R.drawable.notifications_unread_24px), contentDescription = Tabs.getLabel(Tab.alarm_history))
+                    }
+                },
                 modifier = Modifier.statusBarsPadding()
             )
         },

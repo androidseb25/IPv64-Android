@@ -47,6 +47,8 @@ import androidx.navigation.NavHostController
 import de.rpicloud.ipv64net.R
 import de.rpicloud.ipv64net.helper.NavKeys
 import de.rpicloud.ipv64net.helper.formatGermanTime
+import de.rpicloud.ipv64net.helper.formatRelative
+import de.rpicloud.ipv64net.helper.realOrNull
 import de.rpicloud.ipv64net.helper.navigateWithArgs
 import de.rpicloud.ipv64net.helper.rememberNavArg
 import de.rpicloud.ipv64net.main.views.common.ConfirmDialog
@@ -82,6 +84,7 @@ import de.sr.ipv64.node64.model.DNS64Summary
 import de.sr.ipv64.node64.model.DNS64Timeline
 import de.sr.ipv64.node64.model.DNS64TopItem
 import de.sr.ipv64.node64.model.DNS64TopKind
+import de.sr.ipv64.node64.model.DNS64UpstreamStats
 import de.sr.ipv64.node64.model.DNS64Upstreams
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
@@ -264,7 +267,7 @@ fun NodeDnsView(navController: NavHostController, mainPadding: PaddingValues) {
                 }
                 item(key = "kpi") { Kpis(d.summary, RANGES[rangeIdx].third) }
                 item(key = "timeline") { Timeline(d.timeline, RANGES[rangeIdx].second) }
-                item(key = "upstreams") { Upstreams(d.upstreams) }
+                item(key = "upstreams") { Upstreams(d.upstreams) { u -> id?.let { navController.navigateWithArgs(Tab.node_dns_upstream, NavKeys.SELECTED_NODE_ID to it, NavKeys.SELECTED_UPSTREAM to u) } } }
                 item(key = "cache") { CacheCard(d.cache, req.isBusy) { showFlush = true } }
                 item(key = "top_blocked") { Top(stringResource(R.string.net_dns_top_blocked), d.blocked, false) }
                 item(key = "top_allowed") { Top(stringResource(R.string.net_dns_top_queried), d.allowed, false) }
@@ -404,7 +407,7 @@ private fun Timeline(timeline: Sec<DNS64Timeline>, range: DNS64Range) {
 }
 
 @Composable
-private fun Upstreams(up: Sec<DNS64Upstreams>) {
+private fun Upstreams(up: Sec<DNS64Upstreams>, onOpen: (String) -> Unit) {
     val u = up.value
     if (u == null) return SecError(stringResource(R.string.net_dns_upstream_servers), up.error ?: stringResource(R.string.net_no_data))
     var expanded by rememberSaveable { mutableStateOf(false) }
@@ -423,7 +426,7 @@ private fun Upstreams(up: Sec<DNS64Upstreams>) {
                 title = sv.name ?: sv.url ?: "–",
                 subtitle = stringResource(R.string.net_dns_upstream_line, sv.avgMs?.let { "%.0f".format(Locale.US, it) } ?: "–", pct(sv.wins ?: 0L, req), req.formatCount(), (sv.errors ?: 0L).toInt()),
                 subtitleMaxLines = 3,
-                showChevron = false,
+                onClick = (sv.url ?: sv.name)?.let { key -> { onOpen(key) } },
                 trailing = {
                     Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         sv.proto?.let { StatusChip(it.uppercase(), colorResource(R.color.ipv64_gray)) }
@@ -438,7 +441,7 @@ private fun Upstreams(up: Sec<DNS64Upstreams>) {
                 progress = { if (sumWins > 0) (sv.wins ?: 0L).toFloat() / sumWins else 0f },
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)
             )
-            sv.lastError?.takeIf { it.isNotBlank() }?.let { GroupText(it, error = true) }
+            UpstreamNotes(sv)
         }
     }
 }
@@ -479,4 +482,15 @@ private fun Top(title: String, items: Sec<List<DNS64TopItem>>, client: Boolean) 
     val list = items.value
     if (list == null) return SecError(title, items.error ?: stringResource(R.string.net_no_data))
     RankingCard(title, list.map { RankRow((if (client) it.hostname?.takeIf { h -> h.isNotBlank() } else null) ?: it.name ?: "–", it.count ?: 0L) })
+}
+
+/** Pausiert-bis und letzter Fehler; rot nur bei ungesund oder pausiert, sonst grau mit Zeit (veraltete Fehler eines gesunden Servers). */
+@Composable
+internal fun UpstreamNotes(sv: DNS64UpstreamStats) {
+    val paused = sv.pausedUntil?.takeIf { it.toEpochMilliseconds() > System.currentTimeMillis() }
+    paused?.let { GroupText(stringResource(R.string.net_dns_paused_until, it.formatGermanTime()), error = true) }
+    val err = sv.lastError?.takeIf { it.isNotBlank() } ?: return
+    val at = sv.lastErrorAt?.realOrNull()?.formatRelative()
+    val bad = sv.healthy == false || paused != null
+    GroupText(if (at == null) err else stringResource(R.string.net_dns_last_error_at, at, err), error = bad)
 }

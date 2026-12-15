@@ -12,6 +12,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -45,16 +47,17 @@ import de.sr.ipv64.IPv64Exception
  * Sheet für den direkten Zugang zu einer Node (Node64-API): Adresse + API-Key, Prüfung mit health() und status().
  * Bei Erfolg wird der Zugang gespeichert und [onSaved] mit der Node-ID gerufen.
  * Ohne [id] (neue direkte Node, ohne Cloud-Verknüpfung): ID und Name kommen aus status().
+ * [initialUrl]: von der Netzwerksuche gefundene Adresse (vorausgefüllt, mit Hinweis auf den API-Key).
  */
 @Composable
-fun NodeLocalSheet(id: String?, onDismiss: () -> Unit, onSaved: (String) -> Unit) {
+fun NodeLocalSheet(id: String?, onDismiss: () -> Unit, onSaved: (String) -> Unit, initialUrl: String? = null) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     val req = rememberRequestState()
 
     // Bestehender Zugang (z. B. Node nicht mehr erreichbar): Adresse vorausfüllen, leeres Key-Feld behält den Key
     val stored = remember(id) { id?.let { LocalNodeStore.get(ctx, it) } }
-    var urlInput by remember { mutableStateOf(stored?.first.orEmpty()) }
+    var urlInput by remember { mutableStateOf(stored?.first ?: initialUrl.orEmpty()) }
     var keyInput by remember { mutableStateOf("") }
     var formError by remember { mutableStateOf<String?>(null) }
 
@@ -118,7 +121,7 @@ fun NodeLocalSheet(id: String?, onDismiss: () -> Unit, onSaved: (String) -> Unit
     val newNode = id == null
     ActionSheet(
         title = if (newNode) stringResource(R.string.net_loc_connect_directly) else stringResource(R.string.net_loc_direct_access),
-        subtitle = if (newNode) stringResource(R.string.net_loc_sub_new) else stringResource(R.string.net_loc_sub_existing),
+        subtitle = if (initialUrl != null) stringResource(R.string.net_direct_found_intro) else if (newNode) stringResource(R.string.net_loc_sub_new) else stringResource(R.string.net_loc_sub_existing),
         onDismiss = onDismiss,
         confirmLabel = stringResource(R.string.net_loc_connect),
         confirmEnabled = !req.isBusy && urlInput.isNotBlank() && (keyInput.isNotBlank() || stored != null),
@@ -152,6 +155,7 @@ private fun LocalNodeFields(
     val normalized = normalizeLocalNodeUrl(url)
     val insecure = normalized?.startsWith("http://") == true
     val overInternet = normalized?.let { isPublicHttp(it) } == true
+    val uriHandler = LocalUriHandler.current
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         FormTextField(
             label = stringResource(R.string.net_loc_address),
@@ -172,6 +176,10 @@ private fun LocalNodeFields(
             supporting = if (keepsKey) stringResource(R.string.net_loc_keep_key) else null,
             enabled = !busy
         )
+        if (normalized != null) {
+            // Web-Oberfläche = Adresse ohne /api; dort wird auf dem API-Tab der Key erstellt
+            TextButton(onClick = { uriHandler.openUri(normalized.removeSuffix("/api")) }) { Text(stringResource(R.string.net_direct_open_web)) }
+        }
         if (insecure) {
             Text(
                 if (overInternet) stringResource(R.string.net_loc_warn_internet)

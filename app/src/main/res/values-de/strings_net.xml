@@ -3,7 +3,7 @@
     <string name="net_access_list">Zugriffsliste</string>
     <string name="net_active">Aktiv</string>
     <string name="net_add">Hinzufügen</string>
-    <string name="net_add_direct_sub">Per IP oder Link und API-Schlüssel, ohne Verknüpfung</string>
+    <string name="net_add_direct_sub">Finde Nodes in deinem Netzwerk und verbinde sie</string>
     <string name="net_add_link_sub">Verknüpfe sie mit deinem Konto über den Code von „ipv64 link“</string>
     <string name="net_add_node">Node hinzufügen</string>
     <string name="net_added">Hinzugefügt</string>
@@ -566,7 +566,7 @@
     <string name="net_nodes">Nodes</string>
     <string name="net_nodes_add_cd">Node hinzufügen</string>
     <string name="net_nodes_code_rejected">Der Code wurde nicht akzeptiert.</string>
-    <string name="net_nodes_empty">Noch keine Nodes. Tippe auf +, um eine Node mit dem Code zu verknüpfen, den dein Node64 unter „ipv64 link“ anzeigt, oder verbinde dich direkt mit einer.</string>
+    <string name="net_nodes_empty">Noch keine Nodes. Tippe auf +, um eine Node in deinem Netzwerk zu finden oder eine mit dem Code aus „ipv64 link“ zu verknüpfen.</string>
     <string name="net_nodes_not_visible">Node noch nicht sichtbar</string>
     <string name="net_nodes_not_visible_msg">Die Node hat ihren Token noch nicht abgeholt. Stelle sicher, dass sie online ist und Internetzugang hat, und ziehe dann zum Aktualisieren nach unten.</string>
     <string name="net_nodes_waiting">Warten auf die Node</string>
@@ -724,4 +724,39 @@
     <string name="net_cdn_no_proxy_text">Modus 1 und 2 laufen auf einer Node64 mit dem Proxy64-Modul. Verbinde unter Mehr → Nodes eine Node.</string>
     <string name="net_px_no_node_title">Keine Node erreichbar</string>
     <string name="net_px_no_node_text">Keine Node mit Proxy64 ist erreichbar. Prüfe die Verbindung unter Mehr → Nodes.</string>
+    <string name="net_dns_upstream_title">Upstream-Server</string>
+    <string name="net_dns_requests">Anfragen</string>
+    <string name="net_dns_errors">Fehler</string>
+    <string name="net_dns_avg_ms">Ø Antwortzeit</string>
+    <string name="net_dns_wins">Schnellste Antworten</string>
+    <string name="net_dns_recent_errors">Letzte Fehler</string>
+    <string name="net_dns_no_errors">Keine Fehler im Abfrageprotokoll.</string>
+    <string name="net_dns_errors_footer">Der Verlauf reicht nur so weit wie die Aufbewahrung des Abfrageprotokolls (die letzten %1$d Fehler abgerufen).</string>
+    <string name="net_dns_paused_until">Pausiert bis %1$s</string>
+    <string name="net_dns_last_error_at">Letzter Fehler %1$s: %2$s</string>
+    <string name="net_direct_hero">Hol mehr aus deinen Nodes</string>
+    <string name="net_direct_hero_sub">Verbinde deine Node direkt mit diesem Gerät.</string>
+    <string name="net_direct_b_live">Live-Status</string>
+    <string name="net_direct_b_live_sub">Aktualisiert alle 5 Sekunden</string>
+    <string name="net_direct_b_logs">Logs</string>
+    <string name="net_direct_b_logs_sub">Sieh, was deine Node gerade macht</string>
+    <string name="net_direct_b_modules">Module</string>
+    <string name="net_direct_b_modules_sub">Schalte Module ein und aus</string>
+    <string name="net_direct_b_proxy">Proxy64 &amp; DNS64</string>
+    <string name="net_direct_b_proxy_sub">Verwalte sie direkt in der App</string>
+    <string name="net_direct_find">Nodes im Netzwerk finden</string>
+    <string name="net_direct_search">Netzwerk durchsuchen</string>
+    <string name="net_direct_search_hint">Dein Gerät muss im selben WLAN wie die Node sein.</string>
+    <string name="net_direct_searching">Suche im Netzwerk…</string>
+    <string name="net_direct_none">Keine Node gefunden. Prüfe, ob sie läuft und im selben Netzwerk ist.</string>
+    <string name="net_direct_all_connected">Alle Nodes sind direkt verbunden.</string>
+    <string name="net_direct_again">Erneut suchen</string>
+    <string name="net_direct_steps">1. Webinterface öffnen\n2. Im Tab „API“ einen API-Schlüssel erstellen und kopieren\n3. Auf „Verbinden“ tippen und ihn einfügen</string>
+    <string name="net_direct_open_web">Webinterface öffnen</string>
+    <string name="net_direct_manual">Adresse manuell eingeben</string>
+    <string name="net_direct_found_intro">Im Netzwerk gefunden. Es fehlt nur noch ein API-Schlüssel.</string>
+    <plurals name="net_direct_unconnected">
+        <item quantity="one">%d Node ohne direkten Zugriff</item>
+        <item quantity="other">%d Nodes ohne direkten Zugriff</item>
+    </plurals>
 </resources>

@@ -115,30 +115,8 @@ fun NodeDnsLogView(navController: NavHostController, mainPadding: PaddingValues)
             LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 // Ohne Key: identische Anfragen in derselben Millisekunde ergäben doppelte Keys (Absturz)
                 items(rows) { r ->
-                    val (color, label) = when (r.status) {
-                        "blocked" -> R.color.ipv64_red to stringResource(R.string.net_log_blocked)
-                        "error" -> R.color.ipv64_orange to stringResource(R.string.net_log_error)
-                        "allowed" -> R.color.ipv64_green to stringResource(R.string.net_log_allowed)
-                        "cached" -> R.color.ipv64_green to stringResource(R.string.net_log_cached)
-                        else -> R.color.ipv64_gray to (r.status ?: "–").replaceFirstChar { it.uppercase() }
-                    }
                     val canSetRule = !r.domain.isNullOrBlank() && r.status in setOf("blocked", "allowed", "cached")
-                    Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainer) {
-                        ListRow(
-                            title = r.domain ?: "–",
-                            subtitle = buildString {
-                                append(r.t?.let { time.format(Date(it)) } ?: "–")
-                                append(" · ").append(r.clientName?.takeIf { it.isNotBlank() } ?: r.client ?: "–")
-                                r.qtype?.let { append(" · ").append(it) }
-                                if (r.upstream != null || r.ms != null) append("\n").append(r.upstream ?: "").append(r.ms?.let { " ${"%.0f".format(Locale.US, it)} ms" } ?: "")
-                                r.reason?.takeIf { it.isNotBlank() && r.status == "blocked" }?.let { append("\n").append(it) }
-                            },
-                            subtitleMaxLines = 4,
-                            showChevron = false,
-                            trailing = { StatusChip(label, colorResource(color)) },
-                            onClick = if (canSetRule && !req.isBusy) ({ ruleRow = r }) else null
-                        )
-                    }
+                    DnsLogRow(r, time, if (canSetRule && !req.isBusy) ({ ruleRow = r }) else null)
                 }
             }
         }
@@ -170,4 +148,32 @@ fun NodeDnsLogView(navController: NavHostController, mainPadding: PaddingValues)
         )
     }
     RequestStateHost(req)
+}
+
+/** Zeile des Abfrageprotokolls (auch vom Upstream-Detail genutzt). */
+@Composable
+internal fun DnsLogRow(r: DNS64LogRow, time: SimpleDateFormat, onClick: (() -> Unit)? = null) {
+    val (color, label) = when (r.status) {
+        "blocked" -> R.color.ipv64_red to stringResource(R.string.net_log_blocked)
+        "error" -> R.color.ipv64_orange to stringResource(R.string.net_log_error)
+        "allowed" -> R.color.ipv64_green to stringResource(R.string.net_log_allowed)
+        "cached" -> R.color.ipv64_green to stringResource(R.string.net_log_cached)
+        else -> R.color.ipv64_gray to (r.status ?: "–").replaceFirstChar { it.uppercase() }
+    }
+    Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainer) {
+        ListRow(
+            title = r.domain ?: "–",
+            subtitle = buildString {
+                append(r.t?.let { time.format(Date(it)) } ?: "–")
+                append(" · ").append(r.clientName?.takeIf { it.isNotBlank() } ?: r.client ?: "–")
+                r.qtype?.let { append(" · ").append(it) }
+                if (r.upstream != null || r.ms != null) append("\n").append(r.upstream ?: "").append(r.ms?.let { " ${"%.0f".format(Locale.US, it)} ms" } ?: "")
+                r.reason?.takeIf { it.isNotBlank() && r.status == "blocked" }?.let { append("\n").append(it) }
+            },
+            subtitleMaxLines = 4,
+            showChevron = false,
+            trailing = { StatusChip(label, colorResource(color)) },
+            onClick = onClick
+        )
+    }
 }

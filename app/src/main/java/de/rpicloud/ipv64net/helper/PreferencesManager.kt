@@ -8,6 +8,9 @@ import com.google.gson.reflect.TypeToken
 /** Zuletzt gesehene versionCode von What's new (Int-Pref). */
 const val WHATS_NEW_SEEN = "WHATS_NEW_SEEN"
 
+/** Einführung "Direkt verbinden" wurde in der Node-Liste schon einmal angeboten (Bool-Pref). */
+const val NODE_DIRECT_SETUP_SHOWN = "NODE64_DIRECT_SETUP_SHOWN"
+
 class PreferencesManager {
 
     companion object {

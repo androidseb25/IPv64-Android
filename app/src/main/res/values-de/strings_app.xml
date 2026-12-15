@@ -130,6 +130,9 @@
     <string name="app_tab_api_keys">API-Keys</string>
     <string name="app_tab_account_links">Account-Verknüpfungen</string>
     <string name="app_tab_logs">Logs</string>
+    <string name="app_tab_alarm_history">Alarmverlauf</string>
+    <string name="app_alarm_history_empty">Noch keine Alarme gesendet.</string>
+    <string name="app_alarm_history_footer">Zeigt Statusänderungen, die einen Alarm ausgelöst haben. Ob ein Kanal ihn zugestellt hat, ist über die API nicht verfügbar.</string>
     <string name="app_tab_notification_logs">Benachrichtigungslogs</string>
     <string name="app_tab_my_ip">Meine IP</string>
     <string name="app_tab_about">Über</string>
